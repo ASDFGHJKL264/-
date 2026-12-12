@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "ui_mainwindow.h"
 #include "historydialog.h"
 #include "sensorconfigdialog.h"
 #include "monitoringcontroller.h"
@@ -17,27 +18,20 @@
 #include <QCheckBox>
 #include <QDir>
 #include <QFileDialog>
-#include <QGridLayout>
 #include <QGroupBox>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QMenuBar>
-#include <QRandomGenerator>
 #include <QSerialPort>
 #include <QSerialPortInfo>
-#include <QSettings>
-#include <QSet>
-#include <QTextStream>
-#include <QtMath>
-#include <QVBoxLayout>
 
 namespace
 {
 constexpr int kSensorLimit = 4;
 constexpr int kMaximumPlotPoints = 1200;
-} // namespace
+}
 
+// 建界面、读配置、起后台
 MainWindow::MainWindow(QWidget *parent, const QString &dataDirectory)
     : QMainWindow(parent), m_plotRefreshTimer(new QTimer(this)),
       m_dataDirectory(dataDirectory.isEmpty() ? QApplication::applicationDirPath() : dataDirectory)
@@ -47,7 +41,6 @@ MainWindow::MainWindow(QWidget *parent, const QString &dataDirectory)
     connect(m_logger, &AsyncLogger::error, this, [this](const QString &error) {
         m_txtLog->append(error.toHtmlEscaped());
     });
-    initSerialParameters();
     loadConfig();
     refreshPortList();
     applyConfigToUi();
@@ -58,7 +51,6 @@ MainWindow::MainWindow(QWidget *parent, const QString &dataDirectory)
     portTimer->setInterval(1000);
     connect(portTimer, &QTimer::timeout, this, &MainWindow::refreshPortList);
     portTimer->start();
-
 
     m_plotRefreshTimer->setInterval(100);
     connect(m_plotRefreshTimer, &QTimer::timeout, this, [this] {
@@ -75,14 +67,13 @@ MainWindow::MainWindow(QWidget *parent, const QString &dataDirectory)
     connect(m_btnSaveCfg, &QPushButton::clicked, this, &MainWindow::saveConfig);
 }
 
+// 建菜单和动作
 void MainWindow::initializeDataMenus()
 {
-    auto *settingsMenu = menuBar()->addMenu("设置");
-    auto *sensorConfigAction = settingsMenu->addAction("传感器配置");
+    auto *sensorConfigAction = m_ui->sensorConfigAction;
     connect(sensorConfigAction, &QAction::triggered, this, &MainWindow::showSensorConfigDialog);
 
-    auto *historyAction = menuBar()->addAction("历史查询");
-    historyAction->setObjectName("openHistoryQuery");
+    auto *historyAction = m_ui->openHistoryQuery;
     connect(historyAction, &QAction::triggered, this, [this] {
         auto *dialog = new HistoryDialog(m_dataDirectory + "/data/environment.db", this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -90,6 +81,7 @@ void MainWindow::initializeDataMenus()
     });
 }
 
+// 打开传感器配置窗口
 void MainWindow::showSensorConfigDialog()
 {
     if (m_businessLocked) {
@@ -118,6 +110,7 @@ void MainWindow::showSensorConfigDialog()
     printLog("传感器配置已更新。重新建立连接后将按新配置轮询。");
 }
 
+// 关窗口前收掉控制器和日志
 MainWindow::~MainWindow()
 {
     m_plotRefreshTimer->stop();
@@ -130,93 +123,41 @@ MainWindow::~MainWindow()
     }
 }
 
+// 搭主界面和曲线
 void MainWindow::initUI()
 {
-    setWindowTitle("基于 Modbus RTU 的温湿度数据采集");
-    resize(1100, 860);
-
-    auto *groupCommunication = new QGroupBox("通信参数");
-    auto *communicationLayout = new QGridLayout(groupCommunication);
-    communicationLayout->addWidget(new QLabel("端口号："), 0, 0);
-    m_cbxPort = new QComboBox;
-    communicationLayout->addWidget(m_cbxPort, 0, 1);
-    communicationLayout->addWidget(new QLabel("波特率："), 0, 2);
-    m_cbxBaud = new QComboBox;
-    communicationLayout->addWidget(m_cbxBaud, 0, 3);
-    communicationLayout->addWidget(new QLabel("校验位："), 2, 0);
-    m_cbxParity = new QComboBox;
-    communicationLayout->addWidget(m_cbxParity, 2, 1);
-    communicationLayout->addWidget(new QLabel("数据位："), 1, 0);
-    m_cbxDataBit = new QComboBox;
-    communicationLayout->addWidget(m_cbxDataBit, 1, 1);
-    communicationLayout->addWidget(new QLabel("停止位："), 1, 2);
-    m_cbxStopBit = new QComboBox;
-    communicationLayout->addWidget(m_cbxStopBit, 1, 3);
-    m_btnConnect = new QPushButton("建立连接");
-    m_btnDisconnect = new QPushButton("断开连接");
-    m_btnSaveCfg = new QPushButton("保存参数配置");
-    auto *connectionButtons = new QHBoxLayout;
-    connectionButtons->addWidget(m_btnConnect);
-    connectionButtons->addWidget(m_btnDisconnect);
-    connectionButtons->addWidget(m_btnSaveCfg);
-    communicationLayout->addLayout(connectionButtons, 3, 0, 1, 4);
-    auto *connectionStatus = new QHBoxLayout;
-    m_autoReconnect = new QCheckBox("意外断线自动重连");
-    m_autoReconnect->setObjectName("autoReconnect");
-    m_autoReconnect->setToolTip("只重试本次选择的端口；采集中不可更改。点击断开连接可取消等待或连接尝试。");
-    m_connectionLabel = new QLabel("通信状态：采集已停止");
-    m_connectionLabel->setObjectName("connectionState");
-    m_connectionLabel->setWordWrap(true);
-    connectionStatus->addWidget(m_autoReconnect);
-    connectionStatus->addWidget(m_connectionLabel, 1);
-    communicationLayout->addLayout(connectionStatus, 4, 0, 1, 4);
-    communicationLayout->setColumnStretch(1, 1);
-    communicationLayout->setColumnStretch(3, 1);
-
-    auto *sensorWidget = new QWidget;
-    auto *sensorLayout = new QGridLayout(sensorWidget);
-    sensorLayout->setContentsMargins(0, 0, 0, 0);
-    sensorLayout->setVerticalSpacing(6);
-    for (int i = 0; i < kSensorLimit; ++i) {
-        auto *box = new QGroupBox(QString("温湿度模块%1").arg(i + 1));
-        m_sensorBoxes[i] = box;
-        auto *boxLayout = new QVBoxLayout(box);
-        auto *humidityLayout = new QHBoxLayout;
-        humidityLayout->addWidget(new QLabel("湿度值："));
-        m_edtHumidity[i] = new QLineEdit("0.0");
-        m_edtHumidity[i]->setReadOnly(true);
-        m_edtHumidity[i]->setStyleSheet(
-            "background-color:rgb(0,200,80);color:black;font-size:14px;padding:4px;");
-        humidityLayout->addWidget(m_edtHumidity[i]);
-        humidityLayout->addWidget(new QLabel("%"));
-        boxLayout->addLayout(humidityLayout);
-
-        auto *temperatureLayout = new QHBoxLayout;
-        temperatureLayout->addWidget(new QLabel("温度值："));
-        m_edtTemperature[i] = new QLineEdit("0.0");
-        m_edtTemperature[i]->setReadOnly(true);
-        m_edtTemperature[i]->setStyleSheet(
-            "background-color:rgb(0,160,0);color:black;font-size:14px;padding:4px;");
-        temperatureLayout->addWidget(m_edtTemperature[i]);
-        temperatureLayout->addWidget(new QLabel("℃"));
-        boxLayout->addLayout(temperatureLayout);
-        sensorLayout->addWidget(box, i / 2, i % 2);
-    }
-
-    auto *groupLog = new QGroupBox("系统日志");
-    auto *logLayout = new QVBoxLayout(groupLog);
-    m_txtLog = new QTextEdit;
-    m_txtLog->setMinimumHeight(45);
-    m_txtLog->setReadOnly(true);
+    m_ui = std::make_unique<Ui::MainWindow>();
+    m_ui->setupUi(this);
+    auto &ui = *m_ui;
+    m_cbxPort = ui.portCombo;
+    m_cbxBaud = ui.baudCombo;
+    m_cbxParity = ui.parityCombo;
+    m_cbxDataBit = ui.dataBitsCombo;
+    m_cbxStopBit = ui.stopBitsCombo;
+    m_btnConnect = ui.connectButton;
+    m_btnDisconnect = ui.disconnectButton;
+    m_btnSaveCfg = ui.saveConfigButton;
+    m_autoReconnect = ui.autoReconnect;
+    m_connectionLabel = ui.connectionState;
+    m_txtLog = ui.logText;
+    m_plot = ui.realtimePlot;
+    m_sensorBoxes[0] = ui.sensorBox1;
+    m_edtHumidity[0] = ui.humidityEdit1;
+    m_edtTemperature[0] = ui.temperatureEdit1;
+    m_sensorBoxes[1] = ui.sensorBox2;
+    m_edtHumidity[1] = ui.humidityEdit2;
+    m_edtTemperature[1] = ui.temperatureEdit2;
+    m_sensorBoxes[2] = ui.sensorBox3;
+    m_edtHumidity[2] = ui.humidityEdit3;
+    m_edtTemperature[2] = ui.temperatureEdit3;
+    m_sensorBoxes[3] = ui.sensorBox4;
+    m_edtHumidity[3] = ui.humidityEdit4;
+    m_edtTemperature[3] = ui.temperatureEdit4;
     m_txtLog->document()->setMaximumBlockCount(1000);
-    logLayout->addWidget(m_txtLog);
 
-    m_plot = new QCustomPlot;
-    m_plot->setMinimumHeight(280);
     m_plot->xAxis->setLabel("采样序号");
     m_plot->yAxis->setLabel("温度/湿度");
     m_plot->legend->setVisible(true);
-    // Keep legends outside the axes, with one column per module.
     m_plot->axisRect()->insetLayout()->take(m_plot->legend);
     m_plot->plotLayout()->addElement(1, 0, m_plot->legend);
     m_plot->legend->setFillOrder(QCPLayoutGrid::foRowsFirst);
@@ -234,11 +175,8 @@ void MainWindow::initUI()
         m_plot->graph(i * 2 + 1)->setPen(QPen(humidityColors[i], 1, Qt::DashLine));
     }
 
-    auto *pauseButton = new QPushButton("暂停曲线");
-    auto *exportButton = new QPushButton("导出曲线图片");
-    auto *plotButtonLayout = new QHBoxLayout;
-    plotButtonLayout->addWidget(pauseButton);
-    plotButtonLayout->addWidget(exportButton);
+    auto *pauseButton = ui.pausePlotButton;
+    auto *exportButton = ui.exportPlotButton;
     connect(pauseButton, &QPushButton::clicked, this, [this, pauseButton] {
         m_plotPaused = !m_plotPaused;
         pauseButton->setText(m_plotPaused ? "恢复曲线" : "暂停曲线");
@@ -254,63 +192,24 @@ void MainWindow::initUI()
         }
     });
 
-    auto *plotLayout = new QVBoxLayout;
-    plotLayout->addLayout(plotButtonLayout);
-    plotLayout->addWidget(m_plot);
-    auto *groupPlot = new QGroupBox("实时温湿度曲线");
-    groupPlot->setLayout(plotLayout);
-
-    // Half-width controls and readings on the left; logs use the freed right half.
-    auto *controls = new QWidget;
-    controls->setObjectName("monitorControls");
-    auto *controlsLayout = new QVBoxLayout(controls);
-    controlsLayout->setContentsMargins(0, 0, 0, 0);
-    controlsLayout->setSpacing(6);
-    controlsLayout->addWidget(groupCommunication);
-    controlsLayout->addWidget(sensorWidget, 1);
-    auto *top = new QWidget;
-    top->setObjectName("monitorOverview");
-    auto *topLayout = new QGridLayout(top);
-    topLayout->setContentsMargins(0, 0, 0, 0);
-    topLayout->setHorizontalSpacing(10);
-    topLayout->addWidget(controls, 0, 0);
-    topLayout->addWidget(groupLog, 0, 1);
-    topLayout->setColumnStretch(0, 1);
-    topLayout->setColumnStretch(1, 1);
-    // Share the space previously used by the bottom log panel between both rows.
-    auto *mainLayout = new QVBoxLayout;
-    mainLayout->addWidget(top, 1);
-    mainLayout->addWidget(groupPlot, 1);
-    groupCommunication->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
-    mainLayout->setSpacing(6);
-    mainLayout->setContentsMargins(10, 8, 10, 8);
-    auto *central = new QWidget;
-    central->setLayout(mainLayout);
-    setCentralWidget(central);
 }
 
-void MainWindow::initSerialParameters()
-{
-    m_cbxBaud->addItems({"9600", "19200", "38400", "115200"});
-    m_cbxParity->addItems({"无校验", "奇校验", "偶校验"});
-    m_cbxDataBit->addItems({"5", "6", "7", "8"});
-    m_cbxStopBit->addItems({"1", "2"});
-}
-
+// 拼出配置文件路径
 QString MainWindow::configFilePath() const
 {
     return m_dataDirectory + "/config.ini";
 }
 
+// 从 INI 读配置
 void MainWindow::loadConfig()
 {
     m_config = ConfigStore::load(configFilePath());
     printLog("配置已加载：" + configFilePath());
 }
 
+// 把配置显示到界面
 void MainWindow::applyConfigToUi()
 {
-    // refreshPortList owns port selection; never replace a manual choice here.
     m_cbxBaud->setCurrentText(QString::number(m_config.baud));
     m_cbxParity->setCurrentText(m_config.parity);
     m_cbxDataBit->setCurrentText(QString::number(m_config.dataBits));
@@ -328,6 +227,7 @@ void MainWindow::applyConfigToUi()
     updatePlotRange();
 }
 
+// 用界面上的串口值覆盖配置
 AppConfig MainWindow::configWithSerialUi(AppConfig candidate) const
 {
     QStringList availablePorts;
@@ -344,6 +244,7 @@ AppConfig MainWindow::configWithSerialUi(AppConfig candidate) const
     return candidate;
 }
 
+// 校验后原子保存配置
 bool MainWindow::commitConfig(const AppConfig &candidate)
 {
     QString error;
@@ -355,11 +256,11 @@ bool MainWindow::commitConfig(const AppConfig &candidate)
         QMessageBox::warning(this, "保存失败", error + "。本次修改未生效，仍使用原配置。");
         return false;
     }
-    // Publish the candidate only after the atomic INI sync has succeeded.
     m_config = candidate;
     return true;
 }
 
+// 保存界面上的参数
 bool MainWindow::saveConfig()
 {
     if (m_taskActive || m_collecting) {
@@ -372,10 +273,9 @@ bool MainWindow::saveConfig()
     return true;
 }
 
+// 刷新可用串口列表
 void MainWindow::refreshPortList()
 {
-    // Qt reports unplug errors through the existing Modbus error/state signals.
-    // Never rebuild a selector while connected, collecting, or choosing an item.
     if (m_collecting ||
         m_cbxPort->view()->isVisible())
         return;
@@ -414,6 +314,7 @@ void MainWindow::refreshPortList()
     m_cbxPort->setCurrentIndex(m_cbxPort->findData(selected));
 }
 
+// 按界面参数建立连接
 void MainWindow::toggleConnect()
 {
     if (m_collecting) {
@@ -430,6 +331,7 @@ void MainWindow::toggleConnect()
     m_controller->start(config);
 }
 
+// 收到样本后更新读数
 void MainWindow::handleSample(int index, double temperature, double humidity)
 {
     if (!m_collecting || !m_linkReady || index < 0 || index >= kSensorLimit)
@@ -440,6 +342,7 @@ void MainWindow::handleSample(int index, double temperature, double humidity)
     updatePlot(index, temperature, humidity);
 }
 
+// 建后台控制器并接线
 void MainWindow::initializeMonitoring()
 {
     m_controller = new MonitoringController(m_dataDirectory + "/data/environment.db", m_config, this);
@@ -504,31 +407,29 @@ void MainWindow::initializeMonitoring()
         m_businessLocked = locked;
     });
 
-
     connect(m_monitor, &MonitorController::taskChanged, this,
             [this](bool active, const QString &name) {
                 m_taskActive = active;
                 statusBar()->showMessage(active ? "监测任务运行中：" + name : "无运行中的监测任务");
             });
     connect(m_monitor, &MonitorController::statusReady, this,
-            [this](int i, const QString &name, const QString &state) {
+            [this](int i, const QString &name, const QString &state, bool dataValid) {
                 const bool enabled = m_config.sensors[i].enabled;
                 const QString shown = !enabled ? "未启用" : !m_collecting ? "采集已停止"
                     : !m_linkReady ? m_linkStatus : !m_hasCurrentSample[i] ? "等待数据" : state;
                 m_sensorBoxes[i]->setTitle(QString("模块%1 · %2 · %3").arg(i + 1).arg(name, shown));
                 if (!enabled || !m_collecting || !m_linkReady || !m_hasCurrentSample[i]
-                    || state.contains("失效") || state == "等待数据") {
+                    || !dataValid) {
                     m_edtTemperature[i]->setText("--");
                     m_edtHumidity[i]->setText("--");
                 }
             });
 
-
-    auto *business = menuBar()->addMenu("区域监控");
-    auto *action = business->addAction("区域规则 / 报警处置 / 监测任务");
+    auto *action = m_ui->openMonitoringAction;
     connect(action, &QAction::triggered, this, &MainWindow::showMonitoring);
 }
 
+// 打开区域监控窗口
 void MainWindow::showMonitoring()
 {
     if (!m_monitorReady) {
@@ -550,12 +451,14 @@ void MainWindow::showMonitoring()
     m_monitorDialog->show();
 }
 
+// 停采集
 void MainWindow::stopAcquisition()
 {
     if (m_controller)
         m_controller->stop();
 }
 
+// 往实时曲线加点
 void MainWindow::updatePlot(int index, double temperature, double humidity)
 {
     if (index < 0 || index >= kSensorLimit || !std::isfinite(temperature)
@@ -572,10 +475,9 @@ void MainWindow::updatePlot(int index, double temperature, double humidity)
     updatePlotRange();
 }
 
+// 按可见数据调 Y 轴
 void MainWindow::updatePlotRange()
 {
-    // Keep the familiar ambient scale, expanding for every visible module in
-    // the displayed time window. Hidden or expired points must not stretch it.
     double minimum = -30.0, maximum = 100.0;
     bool hasData = false;
     for (int i = 0; i < m_plot->graphCount(); ++i) {
@@ -594,8 +496,7 @@ void MainWindow::updatePlotRange()
     m_plot->yAxis->setRange(minimum - padding, maximum + padding);
 }
 
-
-
+// 写界面日志和文件日志
 void MainWindow::printLog(const QString &message, bool warning)
 {
     const QString timestamp = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss.zzz");

@@ -19,15 +19,18 @@ qt_add_library(SensorRuntime STATIC
     zonerulecodec.h zonerulecodec.cpp taskreport.h taskreport.cpp
     monitorcontroller.h monitorcontroller.cpp
     monitorcore.h monitorcore.cpp monitorservice.h monitorservice.cpp
+    monitordatabase.h monitordatabase.cpp
+    monitorrecords.h monitorrecords.cpp monitortasks.h monitortasks.cpp
     asynclogger.h asynclogger.cpp historyquery.h historyquery.cpp)
 target_include_directories(SensorRuntime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(SensorRuntime PUBLIC Qt6::Core Qt6::SerialPort Qt6::SerialBus Qt6::Sql)
 
 qt_add_library(SensorWidgets STATIC
     mainwindow.h mainwindow.cpp mainwindow.ui
-    historydialog.h historydialog.cpp
-    sensorconfigdialog.h sensorconfigdialog.cpp
-    monitordialog.h monitordialog.cpp qcustomplot.h qcustomplot.cpp)
+    historydialog.h historydialog.cpp historydialog.ui
+    sensorconfigdialog.h sensorconfigdialog.cpp sensorconfigdialog.ui
+    monitordialog.h monitordialog.cpp monitordialog.ui
+    alarmacknowledgementdialog.ui qcustomplot.h qcustomplot.cpp)
 target_link_libraries(SensorWidgets PUBLIC SensorRuntime Qt6::Widgets Qt6::PrintSupport)
 qt_add_executable(Qwenshiducaiji WIN32 MACOSX_BUNDLE main.cpp)
 target_link_libraries(Qwenshiducaiji PRIVATE SensorWidgets)
@@ -59,7 +62,11 @@ if(BUILD_TESTING)
     qt_add_executable(AlarmMigrationTests tests/test_alarmmigration.cpp)
     target_link_libraries(AlarmMigrationTests PRIVATE SensorRuntime Qt6::Test)
     add_test(NAME AlarmMigrationTests COMMAND AlarmMigrationTests -o alarm-migration-results.txt,txt)
+    qt_add_executable(MonitorComponentTests tests/test_monitorcomponents.cpp)
+    target_link_libraries(MonitorComponentTests PRIVATE SensorRuntime Qt6::Test)
+    add_test(NAME MonitorComponentTests COMMAND MonitorComponentTests -o monitor-component-results.txt,txt)
     set_tests_properties(SensorCoreTests MonitorBusinessTests MonitorUiTests AcquisitionTests PROPERTIES TIMEOUT 60)
     set_tests_properties(WindowLifecycleTests PROPERTIES TIMEOUT 180)
     set_tests_properties(HistoryPresentationTests AlarmMigrationTests PROPERTIES TIMEOUT 60)
+    set_tests_properties(MonitorComponentTests PROPERTIES TIMEOUT 60)
 endif()

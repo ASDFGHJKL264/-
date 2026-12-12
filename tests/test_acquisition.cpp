@@ -117,7 +117,6 @@ private slots:
         QSignalSpy connectedNotifications(&transport, &SensorTransport::connected);
         QSignalSpy disconnectedNotifications(&transport, &SensorTransport::disconnected);
         auto settings = config();
-        // An intentionally invalid name: never enumerate or open a user's physical port.
         settings.port = "CODEX_RECONNECT_TEST_PORT_DOES_NOT_EXIST_7F39C1";
         QVERIFY(!transport.open(settings));
         QPointer<QModbusRtuSerialClient> oldClient =
@@ -131,15 +130,13 @@ private slots:
         for (auto *client : transport.findChildren<QModbusRtuSerialClient *>())
             if (client != oldClient.data()) currentClient = client;
         QVERIFY(currentClient);
-        QVERIFY(oldClient); // close() queued deletion; no event processing has run yet.
+        QVERIFY(oldClient);
         connectedNotifications.clear();
         disconnectedNotifications.clear();
 
         emit oldClient->stateChanged(QModbusDevice::ConnectedState);
         emit oldClient->stateChanged(QModbusDevice::UnconnectedState);
         emit oldClient->errorOccurred(QModbusDevice::ConnectionError);
-        // Unlike the client connections, the old serial's transport callback can still
-        // exist until DeferredDelete: the generation guard must reject this too.
         emit oldSerial->errorOccurred(QSerialPort::ResourceError);
         QCOMPARE(connectedNotifications.size(), 0);
         QCOMPARE(disconnectedNotifications.size(), 0);
@@ -150,7 +147,7 @@ private slots:
         emit currentClient->errorOccurred(QModbusDevice::ConnectionError);
         QCOMPARE(disconnectedNotifications.size(), 2);
         emit currentClient->errorOccurred(QModbusDevice::TimeoutError);
-        QCOMPARE(disconnectedNotifications.size(), 2); // A slave timeout is not a bus drop.
+        QCOMPARE(disconnectedNotifications.size(), 2);
         transport.close();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         QVERIFY(oldClient.isNull());
@@ -197,7 +194,7 @@ private slots:
         QSignalSpy samples(&c, &AcquisitionController::sampleReady);
         QSignalSpy lost(&c, &AcquisitionController::sampleLost);
         auto settings = config();
-        settings.autoReconnect = false; // Explicitly retain the manual-reconnect policy here.
+        settings.autoReconnect = false;
         QVERIFY(c.start(settings)); QTRY_COMPARE(transport->ids.size(), 1);
         auto old = transport->ids.first();
         c.stop(); QVERIFY(c.start(settings)); QTRY_COMPARE(transport->ids.size(), 2);
@@ -217,7 +214,7 @@ private slots:
     void reconnectKeepsSessionAndRejectsOldReply() {
         auto *transport = new FakeTransport;
         transport->automatic = false;
-        transport->disconnectOnClose = true; // close() may synchronously report disconnection.
+        transport->disconnectOnClose = true;
         AcquisitionController c(nullptr, transport);
         QSignalSpy sessions(&c, &AcquisitionController::sessionChanged);
         QSignalSpy samples(&c, &AcquisitionController::sampleReady);
@@ -232,11 +229,11 @@ private slots:
         QCOMPARE(lost.size(), 4);
         QCOMPARE(c.m_reconnectTimer.interval(), 1000);
         QTest::qWait(20);
-        emit transport->connected(); // Stale notification without a usable transport.
+        emit transport->connected();
         QCOMPARE(c.connectionState(), AcquisitionController::Reconnecting);
         emit transport->completed(oldId, true, 99, 50, {});
         QCOMPARE(samples.size(), 0);
-        c.m_reconnectTimer.start(0); // Advance the retry without sleeping for production backoff.
+        c.m_reconnectTimer.start(0);
         QTRY_COMPARE(transport->openCalls, 2);
         QTRY_COMPARE(transport->ids.size(), 2);
         QVERIFY(transport->ids.last() != oldId);
@@ -244,7 +241,7 @@ private slots:
         QCOMPARE(samples.size(), 0);
         emit transport->completed(transport->ids.last(), true, 26, 51, {});
         QCOMPARE(samples.size(), 1);
-        QCOMPARE(sessions.size(), 1); // Reconnection is not another acquisition session.
+        QCOMPARE(sessions.size(), 1);
         QCOMPARE(c.connectionState(), AcquisitionController::Connected);
         QCOMPARE(c.metrics()["reconnectAttempts"].toInt(), 1);
         QCOMPARE(c.metrics()["reconnectSuccesses"].toInt(), 1);
@@ -279,7 +276,7 @@ private slots:
         QCOMPARE(c.connectionState(), AcquisitionController::Stopped);
         const auto attempts = transport->openCalls;
         const auto offline = c.metrics()["offlineMs"].toLongLong();
-        transport->connectNow(); // Late connected after cancel must not resume polling.
+        transport->connectNow();
         emit transport->disconnected("late disconnected");
         QTest::qWait(60);
         QCOMPARE(transport->openCalls, attempts);
@@ -338,7 +335,7 @@ private slots:
         c.m_reconnectTimer.start(0);
         QTRY_COMPARE(transport->openCalls, 2);
         c.m_connectDeadline = 0;
-        c.poll(); // Full storage credits must not hide an expired connection attempt.
+        c.poll();
         QCOMPARE(c.connectionState(), AcquisitionController::Reconnecting);
         QCOMPARE(c.metrics()["pending"].toInt(), 64);
         transport->connectImmediately = true;
@@ -383,7 +380,7 @@ private slots:
         runtime.shutdown();
         const auto opens = transport->openCalls;
         transport->connectNow();
-        QTest::qWait(1100); // One actual first-delay interval proves the timer was cancelled.
+        QTest::qWait(1100);
         QCOMPARE(transport->openCalls, opens);
         QVERIFY(!runtime.start(config()));
     }
@@ -421,6 +418,8 @@ private slots:
         };
         const auto taskId = value("SELECT id FROM monitor_tasks WHERE status='running'").toLongLong();
         QVERIFY(taskId > 0);
+        // 报警可能来自任务正式开始前已发出的样本，不能据此假定任务统计已经落盘。
+        QTRY_VERIFY(value("SELECT samples FROM monitor_task_zones WHERE zone=0").toLongLong() > 0);
         const auto before = value("SELECT samples FROM monitor_task_zones WHERE zone=0").toLongLong();
         QVERIFY(before > 0);
         statuses.clear();

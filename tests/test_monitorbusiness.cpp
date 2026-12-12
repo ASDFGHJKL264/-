@@ -15,6 +15,34 @@ class MonitorBusinessTest : public QObject
 {
     Q_OBJECT
   private slots:
+    void unavailableAlarmTableBlocksSession()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto path = dir.filePath("failure.db");
+        MonitorService service;
+        QSignalSpy rejected(&service, &MonitorService::sessionRejected);
+        QSignalSpy views(&service, &MonitorService::viewReady);
+        service.initialize(path, {});
+        QVERIFY(!views.isEmpty());
+        {
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "fail-alarm-check");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery query(db);
+            QVERIFY(query.exec("DROP TABLE monitor_alarms"));
+        }
+        QSqlDatabase::removeDatabase("fail-alarm-check");
+        service.session(true, true);
+        QCOMPARE(rejected.size(), 1);
+        service.refresh();
+        const auto view = views.last()[0].toMap();
+        QVERIFY(!view["acquiring"].toBool());
+        QVERIFY(!view["alarmsOk"].toBool());
+        QVERIFY(view["tasksOk"].toBool());
+        service.shutdown();
+    }
+
     void oldRecordsRemainReachableWithBoundedPages()
     {
         QTemporaryDir dir;
@@ -70,7 +98,6 @@ class MonitorBusinessTest : public QObject
         QCOMPARE(view["tasks"].toList().size(), 100);
         QCOMPARE(view["tasks"].toList().first().toMap()["id"].toInt(), 250);
         {
-            // Inserts after the snapshot must not shift deeper pages or repeat old rows.
             QSqlQuery q(db);
             QVERIFY(q.exec("INSERT INTO monitor_alarms(id,zone,name,metric,direction,value,minimum,maximum,raised_at,ack_at,recovered_at,simulator) VALUES(622,0,'new',0,1,80,-20,60,'raised','ack','recovered',0)"));
             QVERIFY(q.exec("INSERT INTO monitor_tasks(id,name,started_at,ended_at,status,simulator,interval_ms) VALUES(251,'new task','started','ended','completed',0,500)"));
@@ -210,7 +237,7 @@ class MonitorBusinessTest : public QObject
         QSignalSpy rejected(&service, &MonitorService::sessionRejected);
         service.session(true, false);
         QCOMPARE(rejected.size(), 1);
-        service.session(false, false); // rejected source must not change task identity
+        service.session(false, false);
         service.session(true, false);
         QCOMPARE(rejected.size(), 2);
         service.session(true, true);

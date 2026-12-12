@@ -16,6 +16,29 @@
 
 区域业务记录每页100条，可用首页、上一页、下一页浏览。未恢复报警在各页固定置顶（最多8条）；“待确认”筛选也可找到很早以前已恢复但未确认的报警。任务翻页后可选中旧任务导出。翻页保持首轮最大ID快照，查看刚新增记录请点首页/刷新；开始和结束任务会自动回任务首页。“旧版归档”筛选集中展示原旧报警记录，采用同样的100条分页。
 
+## 读数、筛选和数据来源（2026-12-12）
+
+- “区域规则”中暂停监控只暂停报警判断。后台单独发送数据有效标志，即使标题显示“暂停监控”，某一路读取失败或数据过期时，该路温湿度也会显示 `--`。
+- “报警处置”关闭再打开，自动恢复上次已应用的区域、时间条件和记录类型，分页回到首页。修改条件后请点查询。查询失败时会显示失败提示。核实未恢复报警失败时，系统拒绝启动采集。
+- “历史查询”可以筛选全部来源、真实设备、模拟器、来源未知。升级前的样本保留空来源，不根据名称推断。来源表示采集方式，不证明物理设备身份。
+- 应用先取得数据库实例锁，再升级历史表和清理超出 30 天保留期的样本。锁被占用时，第二个实例不执行这些写操作。
+
+## 在 Qt Designer 中编辑界面
+
+主窗口和所有自定义子窗口均使用 .ui 文件。Qt Creator 重新加载 CMake 项目后，在 Forms 分组中双击对应文件即可拖拽控件、调整布局和修改属性：
+
+| 界面文件 | 对应窗口 |
+|---|---|
+| mainwindow.ui | 主窗口：通信参数、四路读数、日志、实时曲线及菜单 |
+| sensorconfigdialog.ui | 传感器配置 |
+| historydialog.ui | 原始采样历史查询 |
+| monitordialog.ui | 区域规则、报警处置、任务与报告三个页签 |
+| alarmacknowledgementdialog.ui | 报警确认：操作人和处理备注 |
+
+区域规则输入框直接放在可滚动布局中，每个输入框都能在设计器中选中编辑。报警确认在一个窗口中填写操作人和备注，取消不保存。文件选择和提示消息仍使用 Qt 标准对话框。
+
+曲线控件使用提升的 QCustomPlot（基类 QWidget，头文件 qcustomplot.h）。设计器中显示的是占位区域，可调整大小和位置；曲线数据、坐标轴和图例在运行时初始化。修改文字、尺寸、颜色或布局后，重新编译运行即可生效。请保留已连接控件的 objectName；改名后需要同步修改对应 C++ 引用。不要编辑构建目录内自动生成的 ui_*.h。
+
 ## 意外断线自动重连（2026-11-23）
 
 主界面通信参数新增“意外断线自动重连”，默认开启；按“保存参数配置”保存到
@@ -80,6 +103,9 @@
 | 文件 | 职责 |
 |---|---|
 | monitorcore.h/.cpp | 不依赖界面/数据库的区域状态机、任务统计 |
+| monitordatabase.h/.cpp | 实例锁、业务连接、事务及查询结果，区分查询失败和空列表 |
+| monitorrecords.h/.cpp | 保存筛选条件和分页游标，返回与列表对应的查询条件 |
+| monitortasks.h/.cpp | 任务创建、统计快照、结算与失败回滚 |
 | monitorservice.h/.cpp | 后台线程业务流程、运行期SQL事务、规则保存、报警处置、任务与报告数据读取 |
 | databasebootstrap.h/.cpp | 原始采样表初始化/清理、业务表结构及旧报警事务迁移；不提供运行期采样写入入口 |
 | taskreport.h/.cpp | 将任务和区域统计快照格式化为CSV，不访问数据库 |
@@ -102,7 +128,7 @@
 
 ## 验证和边界
 
-运行 `./scripts/verify.ps1 -LifecycleCycles 100`，七组测试为SensorCoreTests、MonitorBusinessTests、MonitorUiTests、AcquisitionTests、WindowLifecycleTests、HistoryPresentationTests和AlarmMigrationTests。脚本可指定Qt与编译工具路径。
+运行 `./scripts/verify.ps1 -LifecycleCycles 100`，八组测试为SensorCoreTests、MonitorBusinessTests、MonitorUiTests、AcquisitionTests、WindowLifecycleTests、HistoryPresentationTests、AlarmMigrationTests和MonitorComponentTests。脚本可指定Qt与编译工具路径。
 测试使用临时数据库，不修改正式历史数据。业务窗口截图位于运行测试的构建目录。
 
 轮询间隔从请求开始计时，不再将响应时间与完整间隔重复叠加。四路仍串行通信；慢响应和重试会延长实际周期，配置周期不是实时保证。状态栏显示读取成功/失败、待存储数、存储成功/失败和日志丢弃数；退出日志记录每路最大实际采样间隔、队列峰值等指标。完整验证范围见QUALITY_VALIDATION.md。

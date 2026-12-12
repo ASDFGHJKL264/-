@@ -29,7 +29,6 @@ private slots:
         QVERIFY(window.saveConfig());
         QVERIFY(!ConfigStore::load(dir.filePath("config.ini")).autoReconnect);
 
-        // Exercise the UI boundary without opening a physical serial device.
         emit window.m_controller->sessionChanged(true);
         emit window.m_controller->connectionStateChanged(AcquisitionController::Connected);
         QVERIFY(!window.m_btnConnect->isEnabled());
@@ -43,14 +42,19 @@ private slots:
         QVERIFY(window.m_sensorBoxes[0]->title().contains("等待重连"));
         window.handleSample(0, 99, 50);
         QCOMPARE(window.m_edtTemperature[0]->text(), QString("--"));
-        emit window.m_monitor->statusReady(0, "测试区域", "正常");
+        emit window.m_monitor->statusReady(0, "测试区域", "正常", true);
         QVERIFY(!window.m_sensorBoxes[0]->title().contains("正常"));
         emit window.m_controller->connectionStateChanged(AcquisitionController::Connected);
-        emit window.m_monitor->statusReady(0, "测试区域", "正常");
+        emit window.m_monitor->statusReady(0, "测试区域", "正常", true);
         QVERIFY(window.m_sensorBoxes[0]->title().contains("等待数据"));
         window.handleSample(0, 26, 51);
-        emit window.m_monitor->statusReady(0, "测试区域", "正常");
+        emit window.m_monitor->statusReady(0, "测试区域", "正常", true);
         QVERIFY(window.m_sensorBoxes[0]->title().contains("正常"));
+        emit window.m_monitor->statusReady(0, "测试区域", "暂停监控", true);
+        QCOMPARE(window.m_edtTemperature[0]->text(), QString("26.0"));
+        emit window.m_monitor->statusReady(0, "测试区域", "暂停监控", false);
+        QCOMPARE(window.m_edtTemperature[0]->text(), QString("--"));
+        QCOMPARE(window.m_edtHumidity[0]->text(), QString("--"));
         emit window.m_controller->connectionStateChanged(AcquisitionController::Stopped);
         emit window.m_controller->sessionChanged(false);
         QVERIFY(window.m_btnConnect->isEnabled());
@@ -106,7 +110,6 @@ private slots:
         QCOMPARE(ConfigStore::load(dir.filePath("config.ini")).sensors[0].name, candidate.sensors[0].name);
         QCOMPARE(window.m_config.port, QString("COM8"));
 
-        // A directory at the INI path fails even when tests run as administrator.
         QVERIFY(QDir(dir.path()).mkpath("blocked/config.ini"));
         window.m_dataDirectory = dir.filePath("blocked");
         auto rejected = candidate;
@@ -122,7 +125,6 @@ private slots:
         QCOMPARE(ConfigStore::load(dir.filePath("config.ini")).pollIntervalMs, 900);
         QVERIFY(!window.m_txtLog->toPlainText().contains("传感器配置已更新"));
 
-        // Exercise the real modal dialog path, not only the helper.
         bool edited = false, sawFailure = false;
         QTimer dismiss;
         dismiss.setInterval(5);

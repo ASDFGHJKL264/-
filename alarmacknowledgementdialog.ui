@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+ <class>AlarmAcknowledgementDialog</class>
+ <widget class="QDialog" name="AlarmAcknowledgementDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>460</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>报警确认</string>
+  </property>
+  <layout class="QVBoxLayout" name="acknowledgementLayout">
+   <item>
+    <widget class="QLabel" name="operatorLabel">
+     <property name="text">
+      <string>操作人（非登录认证）：</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLineEdit" name="operatorName"></widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="noteLabel">
+     <property name="text">
+      <string>处理备注：</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPlainTextEdit" name="handlingNote"></widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources />
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>AlarmAcknowledgementDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>AlarmAcknowledgementDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

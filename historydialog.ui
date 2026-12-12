@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+ <class>HistoryDialog</class>
+ <widget class="QDialog" name="HistoryDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>900</width>
+    <height>650</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>温湿度历史查询</string>
+  </property>
+  <layout class="QVBoxLayout" name="historyLayout" stretch="0,3,2,0">
+   <item>
+    <layout class="QHBoxLayout" name="historyFilters">
+     <item>
+      <widget class="QLabel" name="startLabel">
+       <property name="text">
+        <string>开始：</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QDateTimeEdit" name="startTime">
+       <property name="displayFormat">
+        <string>yyyy-MM-dd HH:mm:ss</string>
+       </property>
+       <property name="calendarPopup">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="endLabel">
+       <property name="text">
+        <string>结束：</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QDateTimeEdit" name="endTime">
+       <property name="displayFormat">
+        <string>yyyy-MM-dd HH:mm:ss</string>
+       </property>
+       <property name="calendarPopup">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="moduleLabel">
+       <property name="text">
+        <string>模块：</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="sensorCombo">
+       <item>
+        <property name="text">
+         <string>全部模块</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>模块1</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>模块2</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>模块3</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>模块4</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="sourceCombo">
+       <item><property name="text"><string>全部来源</string></property></item>
+       <item><property name="text"><string>真实设备</string></property></item>
+       <item><property name="text"><string>模拟器</string></property></item>
+       <item><property name="text"><string>来源未知</string></property></item>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="queryButton">
+       <property name="text">
+        <string>查询</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QCustomPlot" name="historyPlot">
+     <property name="toolTip">
+      <string>历史曲线：运行后显示当前页数据</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTableWidget" name="historyTable">
+     <property name="editTriggers">
+      <enum>QAbstractItemView::NoEditTriggers</enum>
+     </property>
+     <property name="selectionBehavior">
+      <enum>QAbstractItemView::SelectRows</enum>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::SingleSelection</enum>
+     </property>
+     <column>
+      <property name="text">
+       <string>时间</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>模块</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>从机地址</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>温度(℃)</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>湿度(%)</string>
+      </property>
+     </column>
+     <column>
+      <property name="text"><string>数据来源</string></property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="historyPages">
+     <item>
+      <widget class="QPushButton" name="previousPage">
+       <property name="text">
+        <string>上一页</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="pageLabel">
+       <property name="text">
+        <string></string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="nextPage">
+       <property name="text">
+        <string>下一页</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>QCustomPlot</class>
+   <extends>QWidget</extends>
+   <header>qcustomplot.h</header>
+   <container>0</container>
+  </customwidget>
+ </customwidgets>
+ <resources />
+ <connections></connections>
+</ui>

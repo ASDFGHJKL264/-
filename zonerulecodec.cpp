@@ -1,5 +1,6 @@
 #include "zonerulecodec.h"
 
+// 结构体转 Map
 QVariantMap ZoneRuleCodec::encode(const ZoneRule &r)
 {
     return {{"name", r.name},
@@ -14,6 +15,7 @@ QVariantMap ZoneRuleCodec::encode(const ZoneRule &r)
             {"recoveryMs", r.recoveryMs},
             {"staleMs", r.staleMs}};
 }
+// Map 转结构体
 ZoneRule ZoneRuleCodec::decode(const QVariantMap &m)
 {
     ZoneRule r;

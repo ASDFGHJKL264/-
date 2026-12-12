@@ -9,6 +9,7 @@ qint64 nowMs() {
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 }
+// 建对象，接好传输层信号
 AcquisitionController::AcquisitionController(QObject *parent, SensorTransport *transport)
     : QObject(parent), m_transport(transport ? transport : new RtuTransport(this))
 {
@@ -24,6 +25,7 @@ AcquisitionController::AcquisitionController(QObject *parent, SensorTransport *t
     connect(m_transport, &SensorTransport::disconnected, this,
             &AcquisitionController::connectionLost);
 }
+// 开始采集：校验、开串口、起定时器
 bool AcquisitionController::start(const AppConfig &config)
 {
     if (m_active || m_opening || m_stopping) return false;
@@ -31,7 +33,7 @@ bool AcquisitionController::start(const AppConfig &config)
     if (!ConfigStore::validate(config, &error)) {
         emit logMessage(error, true); return false;
     }
-    m_config = config; // immutable for this session
+    m_config = config;
     m_current = -1;
     m_lastSample.fill(-1);
     m_retryStep = m_reconnectDelayMs = 0;
@@ -51,7 +53,6 @@ bool AcquisitionController::start(const AppConfig &config)
         const bool opened = m_transport->open(config);
         m_opening = false;
         if (!m_active || id != m_requestId) return false;
-        // A failed manual start is not consent to connect indefinitely later.
         if (!opened) {
             stop();
             emit logMessage("串口打开失败，请检查接线、占用及通信参数", true);
@@ -63,6 +64,7 @@ bool AcquisitionController::start(const AppConfig &config)
     if (m_active && id == m_requestId) m_timer.start(0);
     return m_active && id == m_requestId;
 }
+// 停采集，同时取消重连
 void AcquisitionController::stop()
 {
     if (m_stopping) return;
@@ -74,7 +76,7 @@ void AcquisitionController::stop()
     m_reconnectTimer.stop();
     m_reconnectDelayMs = 0;
     m_pending = false;
-    ++m_requestId; // old callbacks cannot complete a newer session's request
+    ++m_requestId;
     m_transport->close();
     if (m_offlineSince >= 0) {
         m_offlineMs += qMax<qint64>(0, nowMs() - m_offlineSince);
@@ -83,17 +85,17 @@ void AcquisitionController::stop()
     setConnectionState(Stopped);
     if (announced) emit sessionChanged(false, m_config.simulatorEnabled);
     m_stopping = false;
-    // In-flight storage credits deliberately survive restart.
 }
+// 改连接状态，变化时通知界面
 void AcquisitionController::setConnectionState(ConnectionState state)
 {
     if (m_connectionState == state) return;
     m_connectionState = state;
     emit connectionStateChanged(state);
 }
+// 连上了，恢复轮询
 void AcquisitionController::connectionEstablished()
 {
-    // Ignore notifications outside the current connection attempt (including stop).
     if (!m_active || m_config.simulatorEnabled || m_connectionState != Connecting
         || !m_transport->isReady()) return;
     const bool recovered = m_offlineSince >= 0;
@@ -103,12 +105,13 @@ void AcquisitionController::connectionEstablished()
         ++m_reconnectSuccesses;
     }
     m_retryStep = m_reconnectDelayMs = 0;
-    m_lastSample.fill(-1); // Never count a disconnection as a normal sample interval.
+    m_lastSample.fill(-1);
     setConnectionState(Connected);
     if (m_active && m_connectionState == Connected && !m_pending) m_timer.start(0);
     if (recovered && m_active && m_connectionState == Connected)
         emit logMessage("串口重连成功，等待有效采样；原有报警仍按实际数据判断", false);
 }
+// 断线收尾，安排下一次重连
 void AcquisitionController::connectionLost(const QString &reason)
 {
     if (!m_active || m_config.simulatorEnabled || m_stopping || m_opening
@@ -122,7 +125,6 @@ void AcquisitionController::connectionLost(const QString &reason)
     m_pending = false;
     const auto id = ++m_requestId;
     if (m_offlineSince < 0) m_offlineSince = nowMs();
-    // Change state before close(): close may synchronously emit disconnected again.
     setConnectionState(Reconnecting);
     if (!m_active || id != m_requestId) return;
     m_transport->close();
@@ -137,6 +139,7 @@ void AcquisitionController::connectionLost(const QString &reason)
     emit logMessage(QString("串口不可用：%1；%2秒后重连原端口 %3，可点击断开取消")
                     .arg(reason).arg(m_reconnectDelayMs / 1000).arg(m_config.port), true);
 }
+// 到点尝试重连一次
 void AcquisitionController::reconnect()
 {
     if (!m_active || m_connectionState != Reconnecting) return;
@@ -147,7 +150,7 @@ void AcquisitionController::reconnect()
     if (!m_active || id != m_requestId) return;
     ++m_reconnectAttempts;
     m_opening = true;
-    const bool opened = m_transport->open(m_config); // Original port/config only.
+    const bool opened = m_transport->open(m_config);
     m_opening = false;
     if (!m_active || id != m_requestId) return;
     if (!opened) {
@@ -157,11 +160,13 @@ void AcquisitionController::reconnect()
     if (m_connectionState == Connecting && m_transport->isReady()) connectionEstablished();
     if (m_active && m_connectionState != Reconnecting) m_timer.start(0);
 }
+// 按节拍排下一次读取
 void AcquisitionController::schedule()
 {
     if (m_active && m_connectionState == Connected)
         m_timer.start(int(qMax<qint64>(0, m_nextDue - nowMs())));
 }
+// 轮到哪一路就读哪一路
 void AcquisitionController::poll()
 {
     if (!m_active || m_connectionState == Reconnecting || m_connectionState == Stopped) return;
@@ -179,8 +184,6 @@ void AcquisitionController::poll()
     do { m_current = (m_current + 1) % 4; } while (!m_config.sensors[m_current].enabled);
     m_pending = true;
     ++m_requestId; ++m_requests;
-    // Pace from request START, avoiding an extra full interval after every reply.
-    // Slow responses delay the round; no concurrent RTU requests or catch-up burst.
     m_nextDue = nowMs() + m_slotMs;
     if (m_config.simulatorEnabled) {
         const double phase = m_requests * 0.08 + m_current;
@@ -188,6 +191,7 @@ void AcquisitionController::poll()
                  52 + 8 * std::sin(phase * .7), {});
     } else m_transport->read(m_requestId, m_config.sensors[m_current]);
 }
+// 处理一次读取结果
 void AcquisitionController::complete(quint64 id, bool ok, double t, double h, const QString &error)
 {
     if (!m_active || !m_pending || id != m_requestId) { ++m_late; return; }
@@ -208,10 +212,12 @@ void AcquisitionController::complete(quint64 id, bool ok, double t, double h, co
     }
     schedule();
 }
+// 存完一条，归还一个名额
 void AcquisitionController::sampleProcessed()
 {
     if (m_inFlight > 0) --m_inFlight;
 }
+// 采集、存储和重连统计
 QVariantMap AcquisitionController::metrics() const
 {
     QVariantList intervals;

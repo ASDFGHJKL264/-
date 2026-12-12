@@ -11,6 +11,7 @@ QString csvText(QString s)
 }
 }
 
+// 把任务和区域统计拼成 CSV
 QString TaskReport::toCsv(const QVariantMap &t, const QVariantList &zones)
 {
     const auto id = t["id"].toLongLong();

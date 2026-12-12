@@ -132,3 +132,15 @@ TEMP/TMP 指向工程内 `build/test-temp`。7组CTest全部通过，总耗时36
 本机 Windows、Qt6.10.3、MinGW13.1 执行 `./scripts/verify.ps1 -LifecycleCycles 100`，应用构建成功，7组CTest全部通过，总耗时32.76秒；100轮模拟采集/查询/关闭保存523条，落库数量与保存计数一致，最大观察关闭27ms。本轮未重跑额外的高DPI专项，构建目录中既有高DPI报告不属于本轮结果。
 
 首次测试因沙箱临时目录访问被拒而失败；随后在当前PowerShell进程内将 TEMP、TMP 指向项目的 `build-quality/test-temp` 后重跑通过，无需改变系统设置。测试仅使用临时数据库和模拟器，没有使用正式数据或真实设备。报告位于 `build-quality/test-results.xml` 和各组 `*-results.txt`。
+
+## 2026-12-12 状态一致性与旧库兼容
+
+使用 Qt 6.10.3 MinGW，当前 PowerShell 进程的 TEMP/TMP 指向工程构建目录，执行 `scripts/verify.ps1 -LifecycleCycles 100`。八组 CTest 全部通过，耗时 37.99 秒。100 轮模拟采集、查询、关闭共保存 510 条，最大观测关闭时间 16 毫秒。结果见本地 `build-quality/test-results.xml`。这些数值只代表本次运行。
+
+- WindowLifecycleTests 检查暂停监控时有效读数保留，失效后温湿度清空。
+- MonitorUiTests 检查重建窗口后归档类型、区域、起止时间与后台筛选一致。
+- MonitorBusinessTests 在临时库移除报警表，验证采集请求被拒绝、报警查询标记失败、任务查询仍可用。
+- MonitorComponentTests 验证第二实例不能提前清理旧样本，查询失败与成功返回零条可以区分。
+- HistoryPresentationTests 验证旧库来源迁移、三种来源筛选和暂停监控时的独立有效标志。
+
+使用离屏窗口、模拟器、测试传输对象和临时 SQLite 库。未开展真实串口拔插或长期硬件测试。

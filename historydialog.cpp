@@ -1,4 +1,5 @@
 #include "historydialog.h"
+#include "ui_historydialog.h"
 #include "historyquery.h"
 
 #include <QComboBox>
@@ -6,13 +7,11 @@
 #include <QDateTimeEdit>
 #include <QFontMetricsF>
 #include <QHeaderView>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTimeZone>
-#include <QVBoxLayout>
 #include <algorithm>
 #include <limits>
 
@@ -29,7 +28,6 @@ public:
                   QVector<double> &ticks, QVector<double> *subTicks,
                   QVector<QString> *tickLabels) override
     {
-        // Subsecond ticks need milliseconds; long histories need the year as well.
         setDateTimeFormat(range.size() < 10 ? "MM-dd\nHH:mm:ss.zzz"
                           : range.size() < 2 * 86400 ? "MM-dd\nHH:mm:ss"
                           : range.size() < 90 * 86400 ? "yyyy-MM-dd\nHH:mm"
@@ -43,7 +41,6 @@ public:
         const QFontMetricsF metrics(m_axis->tickLabelFont());
         const auto axisMargins = m_axis->axisRect()->margins();
         const auto layoutMargins = m_axis->parentPlot()->plotLayout()->margins();
-        // Use the current viewport, since the old axis rect can still have its pre-resize size.
         const double width = qMax(1.0, m_axis->parentPlot()->viewport().width()
                                           - axisMargins.left() - axisMargins.right()
                                           - layoutMargins.left() - layoutMargins.right()
@@ -82,7 +79,6 @@ double historyGapThreshold(const QVector<double> &times)
     QVector<double> intervals;
     for (qsizetype i = 1; i < times.size(); ++i) {
         const double interval = times[i] - times[i - 1];
-        // Polling is configurable up to 60 s. Longer gaps must not set the cadence.
         if (interval > 0 && interval <= 60.001)
             intervals.append(interval);
     }
@@ -112,33 +108,32 @@ void insertHistoryGaps(QVector<double> &times, QVector<double> &temperatures,
 }
 }
 
+// 搭查询界面，接好查询器
 HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
     : QDialog(parent), m_query(new HistoryQuery(databasePath, this))
 {
-    setWindowTitle("温湿度历史查询");
-    resize(900, 650);
-    auto *filterLayout = new QHBoxLayout;
-    m_startEdit = new QDateTimeEdit(QDateTime::currentDateTime().addDays(-1));
-    m_endEdit = new QDateTimeEdit(QDateTime::currentDateTime());
-    m_startEdit->setDisplayFormat("yyyy-MM-dd HH:mm:ss");
-    m_endEdit->setDisplayFormat("yyyy-MM-dd HH:mm:ss");
-    m_startEdit->setCalendarPopup(true);
-    m_endEdit->setCalendarPopup(true);
-    m_sensorCombo = new QComboBox;
-    m_sensorCombo->addItem("全部模块", -1);
-    for (int i = 0; i < 4; ++i)
-        m_sensorCombo->addItem(QString("模块%1").arg(i + 1), i);
-    m_queryButton = new QPushButton("查询");
+    Ui::HistoryDialog ui;
+    ui.setupUi(this);
+    m_startEdit = ui.startTime;
+    m_endEdit = ui.endTime;
+    m_sensorCombo = ui.sensorCombo;
+    m_sourceCombo = ui.sourceCombo;
+    m_sourceCombo->setItemData(0, HistoryQuery::All);
+    m_sourceCombo->setItemData(1, HistoryQuery::Hardware);
+    m_sourceCombo->setItemData(2, HistoryQuery::Simulator);
+    m_sourceCombo->setItemData(3, HistoryQuery::Unknown);
+    m_queryButton = ui.queryButton;
+    m_plot = ui.historyPlot;
+    m_table = ui.historyTable;
+    m_previous = ui.previousPage;
+    m_next = ui.nextPage;
+    m_pageLabel = ui.pageLabel;
+    m_startEdit->setDateTime(QDateTime::currentDateTime().addDays(-1));
+    m_endEdit->setDateTime(QDateTime::currentDateTime());
+    for (int i = 0; i < m_sensorCombo->count(); ++i)
+        m_sensorCombo->setItemData(i, i - 1);
     auto *queryButton = m_queryButton;
-    filterLayout->addWidget(new QLabel("开始："));
-    filterLayout->addWidget(m_startEdit);
-    filterLayout->addWidget(new QLabel("结束："));
-    filterLayout->addWidget(m_endEdit);
-    filterLayout->addWidget(new QLabel("模块："));
-    filterLayout->addWidget(m_sensorCombo);
-    filterLayout->addWidget(queryButton);
 
-    m_plot = new QCustomPlot;
     const QColor temperatureColors[4] = {
         QColor(211, 47, 47), QColor(245, 124, 0),
         QColor(123, 31, 162), QColor(0, 137, 123)
@@ -157,7 +152,6 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
         m_plot->graph(i * 2 + 1)->setPen(QPen(humidityColors[i], 1, Qt::DashLine));
         m_plot->graph(i * 2 + 1)->removeFromLegend();
     }
-    // Keep isolated samples visible without thickening densely sampled lines.
     for (int i = 0; i < 8; ++i) {
         auto *points = m_plot->addGraph();
         points->setPen(QPen(m_plot->graph(i)->pen().color(), 1));
@@ -176,46 +170,44 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
     auto dateTimeTicker = QSharedPointer<HistoryTimeTicker>::create(m_plot->xAxis);
     m_plot->xAxis->setTicker(dateTimeTicker);
 
-    m_table = new QTableWidget;
-    m_table->setColumnCount(5);
-    m_table->setHorizontalHeaderLabels({"时间", "模块", "从机地址", "温度(℃)", "湿度(%)"});
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
 
-    auto *layout = new QVBoxLayout(this);
-    layout->addLayout(filterLayout);
-    layout->addWidget(m_plot, 3);
-    layout->addWidget(m_table, 2);
-    connect(queryButton, &QPushButton::clicked, this, [this] { m_offset = 0; queryData(); });
-    auto *pages = new QHBoxLayout;
-    m_previous = new QPushButton("上一页");
-    m_next = new QPushButton("下一页");
-    m_pageLabel = new QLabel;
-    pages->addWidget(m_previous); pages->addWidget(m_pageLabel); pages->addWidget(m_next);
-    layout->addLayout(pages);
+    connect(queryButton, &QPushButton::clicked, this, [this] {
+        m_offset = 0;
+        queryData();
+    });
     const auto resetPage = [this] {
         m_offset = 0;
-        m_previous->setEnabled(false); m_next->setEnabled(false);
+        m_previous->setEnabled(false);
+        m_next->setEnabled(false);
         m_pageLabel->setText("查询条件已变化，请重新查询");
     };
     connect(m_startEdit, &QDateTimeEdit::dateTimeChanged, this, resetPage);
     connect(m_endEdit, &QDateTimeEdit::dateTimeChanged, this, resetPage);
+    connect(m_sourceCombo, &QComboBox::currentIndexChanged, this, resetPage);
     connect(m_sensorCombo, &QComboBox::currentIndexChanged, this, resetPage);
     connect(m_previous, &QPushButton::clicked, this, [this] {
-        m_offset = qMax(0, m_offset - HistoryQuery::PageSize); queryData();
+        m_offset = qMax(0, m_offset - HistoryQuery::PageSize);
+        queryData();
     });
     connect(m_next, &QPushButton::clicked, this, [this] {
-        m_offset += HistoryQuery::PageSize; queryData();
+        m_offset += HistoryQuery::PageSize;
+        queryData();
     });
     connect(m_query, &HistoryQuery::finished, this,
             [this](int, const QVariantList &rows, bool more, const QString &error) {
         m_queryButton->setEnabled(true);
-        m_startEdit->setEnabled(true); m_endEdit->setEnabled(true); m_sensorCombo->setEnabled(true);
-        m_previous->setEnabled(m_offset > 0); m_next->setEnabled(more);
+        m_startEdit->setEnabled(true);
+        m_endEdit->setEnabled(true);
+        m_sensorCombo->setEnabled(true);
+        m_sourceCombo->setEnabled(true);
+        m_previous->setEnabled(m_offset > 0);
+        m_next->setEnabled(more);
         if (!error.isEmpty()) {
+            showRows({});
             m_pageLabel->setText("查询失败");
-            QMessageBox::warning(this, "数据库操作失败", error); return;
+            QMessageBox::warning(this, "数据库操作失败", error);
+            return;
         }
         showRows(rows);
         m_pageLabel->setText(QString("第 %1 页 · 本页 %2 条（每页最多500条）")
@@ -224,6 +216,7 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
     queryData();
 }
 
+// 校验条件后发起一页查询
 void HistoryDialog::queryData()
 {
     if (m_startEdit->dateTime() > m_endEdit->dateTime()) {
@@ -232,12 +225,19 @@ void HistoryDialog::queryData()
     m_requestedSensor = m_sensorCombo->currentData().toInt();
     if (!m_query->run(HistoryQuery::Samples,
                      m_startEdit->dateTime().toString(Qt::ISODateWithMs),
-                     m_endEdit->dateTime().toString(Qt::ISODateWithMs), m_requestedSensor, m_offset)) return;
-    m_queryButton->setEnabled(false); m_previous->setEnabled(false); m_next->setEnabled(false);
-    m_startEdit->setEnabled(false); m_endEdit->setEnabled(false); m_sensorCombo->setEnabled(false);
+                     m_endEdit->dateTime().toString(Qt::ISODateWithMs), m_requestedSensor, m_offset,
+                     HistoryQuery::Source(m_sourceCombo->currentData().toInt()))) return;
+    m_queryButton->setEnabled(false);
+    m_previous->setEnabled(false);
+    m_next->setEnabled(false);
+    m_startEdit->setEnabled(false);
+    m_endEdit->setEnabled(false);
+    m_sensorCombo->setEnabled(false);
+    m_sourceCombo->setEnabled(false);
     m_pageLabel->setText("正在查询…");
 }
 
+// 填表格、插断点、画曲线
 void HistoryDialog::showRows(const QVariantList &rows)
 {
     const int sensorIndex = m_requestedSensor;
@@ -255,6 +255,9 @@ void HistoryDialog::showRows(const QVariantList &rows)
             m_table->setItem(row, column, new QTableWidgetItem(fields.at(column).toString()));
         for (int column = 3; column < 5; ++column)
             m_table->setItem(row, column, new QTableWidgetItem(QString::number(fields.at(column).toDouble(), 'f', 2)));
+        const auto source = fields.value(6);
+        m_table->setItem(row, 5, new QTableWidgetItem(
+            source.isNull() ? "来源未知" : source.toBool() ? "模拟器" : "真实设备"));
         const int rowSensorIndex = fields.at(5).toInt();
         if (rowSensorIndex < 0 || rowSensorIndex >= 4 || !time.isValid())
             continue;
@@ -300,8 +303,6 @@ void HistoryDialog::showRows(const QVariantList &rows)
             hasAnyData = true;
     }
     m_plot->legend->setVisible(hasAnyData);
-    // An empty legend's maximum width is almost zero. Leaving it in the same grid column
-    // would also squeeze the axis rect to its minimum width, piling up the time labels.
     if (hasAnyData && !m_plot->legend->layout()) {
         m_plot->plotLayout()->addElement(1, 0, m_plot->legend);
         m_plot->plotLayout()->setRowStretchFactor(1, 0.001);

@@ -1,0 +1,1148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+ <class>MonitorDialog</class>
+ <widget class="QDialog" name="MonitorDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1160</width>
+    <height>650</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>实验室区域监控 / 报警处置 / 监测任务</string>
+  </property>
+  <layout class="QVBoxLayout" name="monitorLayout">
+   <item>
+    <widget class="QTabWidget" name="monitorTabs">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="rulesPage">
+      <attribute name="title">
+       <string>区域规则</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="rulesLayout">
+       <item>
+        <widget class="QLabel" name="rulesHint">
+         <property name="text">
+          <string>区域与模块一一对应。暂停监控仅暂停业务报警，不停止原始采集。修改规则须先结束任务、断开采集；未恢复报警的区域规则锁定。失效时间应大于实际轮询周期。</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QScrollArea" name="rulesScroll">
+         <property name="widgetResizable">
+          <bool>true</bool>
+         </property>
+         <widget class="QWidget" name="rulesScrollContents">
+          <property name="geometry">
+           <rect>
+            <x>0</x>
+            <y>0</y>
+            <width>1360</width>
+            <height>220</height>
+           </rect>
+          </property>
+          <layout class="QGridLayout" name="rulesGrid">
+           <item row="0" column="0" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader0">
+             <property name="text">
+              <string>模块</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader1">
+             <property name="text">
+              <string>区域名称</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader2">
+             <property name="text">
+              <string>监控</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="3" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader3">
+             <property name="text">
+              <string>温度下限</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="4" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader4">
+             <property name="text">
+              <string>温度上限</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="5" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader5">
+             <property name="text">
+              <string>湿度下限</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="6" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader6">
+             <property name="text">
+              <string>湿度上限</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="7" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader7">
+             <property name="text">
+              <string>温度回差</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="8" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader8">
+             <property name="text">
+              <string>湿度回差</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="9" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader9">
+             <property name="text">
+              <string>持续超限秒</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="10" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader10">
+             <property name="text">
+              <string>恢复持续秒</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="11" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleHeader11">
+             <property name="text">
+              <string>数据失效秒</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleModule1">
+             <property name="text">
+              <string>模块1</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1" rowspan="1" colspan="1">
+            <widget class="QLineEdit" name="ruleName1">
+             <property name="maxLength">
+              <number>64</number>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2" rowspan="1" colspan="1">
+            <widget class="QCheckBox" name="ruleMonitored1">
+             <property name="text">
+              <string></string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="3" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue1_0">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="4" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue1_1">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="5" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue1_2">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="6" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue1_3">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="7" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue1_4">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="8" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue1_5">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="9" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds1_0">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="10" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds1_1">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="11" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds1_2">
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleModule2">
+             <property name="text">
+              <string>模块2</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1" rowspan="1" colspan="1">
+            <widget class="QLineEdit" name="ruleName2">
+             <property name="maxLength">
+              <number>64</number>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="2" rowspan="1" colspan="1">
+            <widget class="QCheckBox" name="ruleMonitored2">
+             <property name="text">
+              <string></string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="3" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue2_0">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="4" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue2_1">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="5" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue2_2">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="6" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue2_3">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="7" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue2_4">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="8" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue2_5">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="9" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds2_0">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="10" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds2_1">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="11" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds2_2">
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleModule3">
+             <property name="text">
+              <string>模块3</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1" rowspan="1" colspan="1">
+            <widget class="QLineEdit" name="ruleName3">
+             <property name="maxLength">
+              <number>64</number>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="2" rowspan="1" colspan="1">
+            <widget class="QCheckBox" name="ruleMonitored3">
+             <property name="text">
+              <string></string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="3" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue3_0">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="4" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue3_1">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="5" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue3_2">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="6" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue3_3">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="7" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue3_4">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="8" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue3_5">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="9" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds3_0">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="10" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds3_1">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="11" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds3_2">
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0" rowspan="1" colspan="1">
+            <widget class="QLabel" name="ruleModule4">
+             <property name="text">
+              <string>模块4</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="1" rowspan="1" colspan="1">
+            <widget class="QLineEdit" name="ruleName4">
+             <property name="maxLength">
+              <number>64</number>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="2" rowspan="1" colspan="1">
+            <widget class="QCheckBox" name="ruleMonitored4">
+             <property name="text">
+              <string></string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="3" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue4_0">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="4" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue4_1">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>-100.0</double>
+             </property>
+             <property name="maximum">
+              <double>200.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="5" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue4_2">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="6" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue4_3">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="7" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue4_4">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="8" rowspan="1" colspan="1">
+            <widget class="QDoubleSpinBox" name="ruleValue4_5">
+             <property name="decimals">
+              <number>1</number>
+             </property>
+             <property name="minimum">
+              <double>0.0</double>
+             </property>
+             <property name="maximum">
+              <double>100.0</double>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="9" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds4_0">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="10" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds4_1">
+             <property name="minimum">
+              <number>0</number>
+             </property>
+             <property name="maximum">
+              <number>3600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="11" rowspan="1" colspan="1">
+            <widget class="QSpinBox" name="ruleSeconds4_2">
+             <property name="minimum">
+              <number>1</number>
+             </property>
+             <property name="maximum">
+              <number>600</number>
+             </property>
+            </widget>
+           </item>
+           <item row="5" column="0" colspan="12">
+            <spacer name="rulesBottomSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="saveRulesButton">
+         <property name="text">
+          <string>保存区域规则</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="alarmPage">
+      <attribute name="title">
+       <string>报警处置</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="alarmsLayout">
+       <item>
+        <widget class="QLabel" name="alarmHint">
+         <property name="text">
+          <string>未恢复报警固定置顶，时间条件仅筛选历史；每页最多100条，确认与恢复相互独立。旧版记录统一到“旧版归档”，只读保留原始信息，未知恢复状态和数据来源不参与当前报警判断。</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="alarmNavigation">
+         <item>
+          <widget class="QComboBox" name="alarmRecordFilter">
+           <item>
+            <property name="text">
+             <string>业务报警</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>未恢复报警</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>待确认报警</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>已完成报警</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>旧版归档</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="alarmFirstPage">
+           <property name="text">
+            <string>首页 / 最新</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="alarmPreviousPage">
+           <property name="text">
+            <string>上一页</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="alarmNextPage">
+           <property name="text">
+            <string>下一页</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="alarmPageLabel">
+           <property name="text">
+            <string></string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="alarmNavigationStretch">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="alarmFilters">
+         <item>
+          <widget class="QComboBox" name="alarmZoneFilter">
+           <item>
+            <property name="text">
+             <string>全部区域 / 模块</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>区域 / 模块1</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>区域 / 模块2</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>区域 / 模块3</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>区域 / 模块4</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="alarmUseTimeFilter">
+           <property name="text">
+            <string>筛选历史时间（本地）</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QDateTimeEdit" name="alarmTimeFrom">
+           <property name="displayFormat">
+            <string>yyyy-MM-dd HH:mm:ss.zzz</string>
+           </property>
+           <property name="calendarPopup">
+            <bool>true</bool>
+           </property>
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="alarmTimeSeparator">
+           <property name="text">
+            <string>至</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QDateTimeEdit" name="alarmTimeTo">
+           <property name="displayFormat">
+            <string>yyyy-MM-dd HH:mm:ss.zzz</string>
+           </property>
+           <property name="calendarPopup">
+            <bool>true</bool>
+           </property>
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="searchAlarmHistory">
+           <property name="text">
+            <string>查询报警</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QTableWidget" name="businessAlarmTable">
+         <property name="editTriggers">
+          <enum>QAbstractItemView::NoEditTriggers</enum>
+         </property>
+         <property name="selectionBehavior">
+          <enum>QAbstractItemView::SelectRows</enum>
+         </property>
+         <property name="selectionMode">
+          <enum>QAbstractItemView::SingleSelection</enum>
+         </property>
+         <column>
+          <property name="text">
+           <string>ID</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>区域</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>类型</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>方向</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>发生值</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>发生UTC</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>确认UTC</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>恢复UTC</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>操作人</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>备注</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>数据源</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>从机地址</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>下限</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>上限</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>旧版ID / 原时间</string>
+          </property>
+         </column>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="acknowledgeAlarmButton">
+         <property name="text">
+          <string>确认选中报警并填写处理备注</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="taskPage">
+      <attribute name="title">
+       <string>任务与报告</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="tasksLayout">
+       <item>
+        <layout class="QHBoxLayout" name="taskControls">
+         <item>
+          <widget class="QLineEdit" name="taskName">
+           <property name="maxLength">
+            <number>100</number>
+           </property>
+           <property name="placeholderText">
+            <string>监测任务名称</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="participant1">
+           <property name="text">
+            <string>模块1</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="participant2">
+           <property name="text">
+            <string>模块2</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="participant3">
+           <property name="text">
+            <string>模块3</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="participant4">
+           <property name="text">
+            <string>模块4</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="startTaskButton">
+           <property name="text">
+            <string>开始任务</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="finishTaskButton">
+           <property name="text">
+            <string>结束任务</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QLabel" name="taskHint">
+         <property name="text">
+          <string>任务期间锁定配置；掉线后任务继续，缺失时段不视为正常。导出前先结束任务。采样覆盖按配置间隔分时间槽统计。</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="taskNavigation">
+         <item>
+          <widget class="QPushButton" name="taskFirstPage">
+           <property name="text">
+            <string>首页 / 最新</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="taskPreviousPage">
+           <property name="text">
+            <string>上一页</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="taskNextPage">
+           <property name="text">
+            <string>下一页</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="taskPageLabel">
+           <property name="text">
+            <string></string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="taskNavigationStretch">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QTableWidget" name="businessTaskTable">
+         <property name="editTriggers">
+          <enum>QAbstractItemView::NoEditTriggers</enum>
+         </property>
+         <property name="selectionBehavior">
+          <enum>QAbstractItemView::SelectRows</enum>
+         </property>
+         <property name="selectionMode">
+          <enum>QAbstractItemView::SingleSelection</enum>
+         </property>
+         <column>
+          <property name="text">
+           <string>ID</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>名称</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>开始UTC</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>结束UTC</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>状态</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>数据源</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>间隔ms</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>持续ms</string>
+          </property>
+         </column>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="exportTaskReport">
+         <property name="text">
+          <string>导出选中任务CSV报告</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="monitorHint">
+     <property name="text">
+      <string>正在加载…</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::PlainText</enum>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="reloadRecordsButton">
+     <property name="text">
+      <string>刷新报警 / 任务</string>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources />
+ <connections></connections>
+</ui>

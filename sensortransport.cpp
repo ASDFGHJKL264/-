@@ -4,14 +4,14 @@
 #include <QSerialPort>
 #include <QVariant>
 
+// 串口传输对象
 RtuTransport::RtuTransport(QObject *parent) : SensorTransport(parent)
 {
 }
+// 打开串口，每次新建 client
 bool RtuTransport::open(const AppConfig &c)
 {
     close();
-    // Each attempt owns a fresh client: old state/reply callbacks cannot identify
-    // themselves as the new connection after a quick stop/start or reconnect.
     auto *client = new QModbusRtuSerialClient(this);
     m_client = client;
     const auto generation = m_generation;
@@ -38,12 +38,10 @@ bool RtuTransport::open(const AppConfig &c)
     client->setTimeout(qMax(300, c.pollIntervalMs));
     client->setNumberOfRetries(1);
     const bool opened = client->connectDevice();
-    // Inspect the I/O device after open; some backends create it lazily.
     if (client == m_client && generation == m_generation) {
         if (auto *serial = qobject_cast<QSerialPort *>(client->device())) {
             connect(serial, &QSerialPort::errorOccurred, this,
                     [this, client, generation, serial](QSerialPort::SerialPortError error) {
-                // A single slave timeout/protocol exception must not reconnect the bus.
                 if (client == m_client && generation == m_generation
                     && error == QSerialPort::ResourceError)
                     emit disconnected(serial->errorString());
@@ -52,6 +50,7 @@ bool RtuTransport::open(const AppConfig &c)
     }
     return opened && client == m_client && generation == m_generation;
 }
+// 关掉当前 client
 void RtuTransport::close()
 {
     auto *client = m_client;
@@ -62,11 +61,13 @@ void RtuTransport::close()
     client->disconnectDevice();
     client->deleteLater();
 }
+// 串口是否真的打开了
 bool RtuTransport::isReady() const
 {
     return m_client && m_client->state() == QModbusDevice::ConnectedState
         && m_client->device() && m_client->device()->isOpen();
 }
+// 发一次 Modbus 读请求
 void RtuTransport::read(quint64 request, const SensorConfig &sensor)
 {
     auto *client = m_client;

@@ -1,13 +1,9 @@
 #include "monitorservice.h"
-#include "databasebootstrap.h"
+#include "monitortasks.h"
 #include "zonerulecodec.h"
 #include "taskreport.h"
-#include <QSqlQuery>
-#include <QSqlError>
-#include <QSqlRecord>
 #include <QDateTime>
 #include <QJsonDocument>
-#include <QUuid>
 #include <QSet>
 #include <QElapsedTimer>
 #include <QScopeGuard>
@@ -25,113 +21,50 @@ QString json(const QVariantMap &m)
 {
     return QString::fromUtf8(QJsonDocument::fromVariant(m).toJson(QJsonDocument::Compact));
 }
-} // namespace
+}
+MonitorService::MonitorService(QObject *parent)
+    : QObject(parent),
+      m_database([this](const QString &message, bool warning) { emit logMessage(message, warning); }),
+      m_records(m_database)
+{
+    m_tasks = new MonitorTasks(m_database, &MonitorService::monotonicMs, this);
+    connect(m_tasks, &MonitorTasks::taskChanged, this, &MonitorService::taskChanged);
+    connect(m_tasks, &MonitorTasks::logMessage, this, &MonitorService::logMessage);
+}
+
+// 单调毫秒，业务计时用
 qint64 MonitorService::monotonicMs()
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::steady_clock::now().time_since_epoch())
         .count();
 }
-bool MonitorService::execute(const QString &sql, const QVariantList &args)
-{
-    QSqlQuery q(m_db);
-    if (!q.prepare(sql)) {
-        m_error = q.lastError().text();
-        return false;
-    }
-    for (const auto &a : args)
-        q.addBindValue(a);
-    if (!q.exec()) {
-        m_error = q.lastError().text();
-        return false;
-    }
-    return true;
-}
-QVariantList MonitorService::rows(const QString &sql, const QVariantList &args)
-{
-    QVariantList result;
-    QSqlQuery q(m_db);
-    q.prepare(sql);
-    for (const auto &a : args)
-        q.addBindValue(a);
-    if (!q.exec()) {
-        m_error = q.lastError().text();
-        fail("查询失败");
-        return result;
-    }
-    const auto record = q.record();
-    while (q.next()) {
-        QVariantMap row;
-        for (int i = 0; i < record.count(); ++i)
-            row[record.fieldName(i)] = q.value(i);
-        result.append(row);
-    }
-    return result;
-}
-void MonitorService::fail(const QString &context)
-{
-    emit logMessage(context + "：" + m_error, true);
-}
-bool MonitorService::beginTransaction()
-{
-    if (m_db.transaction())
-        return true;
-    m_error = m_db.lastError().text();
-    fail("数据库事务未开始");
-    return false;
-}
-bool MonitorService::commitTransaction()
-{
-    if (m_db.commit())
-        return true;
-    m_error = m_db.lastError().text();
-    return false;
-}
 
+// 抢锁、开库、建表、恢复现场
 void MonitorService::initialize(const QString &path, const QVariantList &defaults)
 {
     Q_ASSERT(QThread::currentThread() == thread());
-    m_lock = std::make_unique<QLockFile>(path + ".monitor.lock");
-    m_lock->setStaleLockTime(0);
-    if (!m_lock->tryLock()) {
-        emit logMessage("另一实例正在使用业务数据库，当前业务模块未启动", true);
+    if (!m_database.open(path)) {
         emit initialized(false);
         return;
     }
-    m_connection = "monitor-business-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    m_db = QSqlDatabase::addDatabase("QSQLITE", m_connection);
-    m_db.setDatabaseName(path);
-    m_db.setConnectOptions("QSQLITE_BUSY_TIMEOUT=250");
-    if (!m_db.open()) {
-        m_error = m_db.lastError().text();
-        fail("业务数据库打开失败");
-        emit initialized(false);
-        return;
-    }
-    if (!execute("PRAGMA journal_mode=WAL") || !execute("PRAGMA foreign_keys=ON")) {
-        fail("数据库参数初始化失败");
-        emit initialized(false);
-        return;
-    }
-    if (!DatabaseBootstrap::initializeMonitoring(m_db, &m_error)) {
-        fail("业务表初始化或旧版报警迁移失败，原记录已保留");
-        emit initialized(false);
-        return;
-    }
-    // A prior process cannot continue a monotonic task timeline. Preserve its last committed
-    // statistics.
-    if (!execute("UPDATE monitor_tasks SET status='interrupted',ended_at=? WHERE status='running'",
+    auto closeOnFailure = qScopeGuard([this] { m_database.close(); });
+    if (!m_database.execute("UPDATE monitor_tasks SET status='interrupted',ended_at=? WHERE status='running'",
                  {utcNow()})) {
-        fail("恢复任务失败");
+        m_database.fail("恢复任务失败");
         emit initialized(false);
         return;
     }
     for (int i = 0; i < 4; ++i) {
-        auto stored = rows("SELECT config FROM monitor_rules WHERE zone=?", {i});
+        auto stored = m_database.rows("SELECT config FROM monitor_rules WHERE zone=?", {i});
+        if (!stored) {
+            emit initialized(false);
+            return;
+        }
         auto map =
-            stored.isEmpty()
+            stored->isEmpty()
                 ? defaults.value(i).toMap()
-                : QJsonDocument::fromJson(stored.first().toMap()["config"].toString().toUtf8())
+                : QJsonDocument::fromJson(stored->first().toMap()["config"].toString().toUtf8())
                       .toVariant()
                       .toMap();
         auto rule = ZoneRuleCodec::decode(map);
@@ -141,15 +74,20 @@ void MonitorService::initialize(const QString &path, const QVariantList &default
             emit logMessage("无效区域配置已使用默认值", true);
         }
         m_zones[i].rule = rule;
-        if (!execute("INSERT OR REPLACE INTO monitor_rules(zone,config) VALUES(?,?)",
+        if (!m_database.execute("INSERT OR REPLACE INTO monitor_rules(zone,config) VALUES(?,?)",
                      {i, json(ZoneRuleCodec::encode(rule))})) {
-            fail("默认区域规则持久化失败");
+            m_database.fail("默认区域规则持久化失败");
             emit initialized(false);
             return;
         }
     }
-    for (const auto &item :
-         rows("SELECT id,zone,metric,direction FROM monitor_alarms WHERE recovered_at IS NULL AND legacy_record IS NULL")) {
+    const auto active = m_database.rows(
+        "SELECT id,zone,metric,direction FROM monitor_alarms WHERE recovered_at IS NULL AND legacy_record IS NULL");
+    if (!active) {
+        emit initialized(false);
+        return;
+    }
+    for (const auto &item : *active) {
         auto r = item.toMap();
         int z = r["zone"].toInt(), metric = r["metric"].toInt();
         if (z >= 0 && z < 4 && metric >= 0 && metric < 2) {
@@ -158,6 +96,7 @@ void MonitorService::initialize(const QString &path, const QVariantList &default
             m_zones[z].channels[metric].direction = r["direction"].toInt();
         }
     }
+    closeOnFailure.dismiss();
     m_ready = true;
     m_timer = new QTimer(this);
     m_timer->setInterval(1000);
@@ -168,9 +107,10 @@ void MonitorService::initialize(const QString &path, const QVariantList &default
     refresh();
 }
 
+// 校验并保存四区规则
 void MonitorService::configure(const QVariantList &rules)
 {
-    if (!m_ready || m_acquiring || m_taskId) {
+    if (!m_ready || m_acquiring || m_tasks->active()) {
         emit logMessage("请结束任务并断开采集后修改区域规则", true);
         return;
     }
@@ -192,21 +132,20 @@ void MonitorService::configure(const QVariantList &rules)
             }
         }
     }
-    if (!beginTransaction()) {
-        m_error = m_db.lastError().text();
-        fail("保存规则失败");
+    if (!m_database.beginTransaction()) {
+        m_database.fail("保存规则失败");
         return;
     }
     bool ok = true;
     for (int i = 0; i < 4; ++i)
-        ok = ok && execute("INSERT OR REPLACE INTO monitor_rules(zone,config) VALUES(?,?)",
+        ok = ok && m_database.execute("INSERT OR REPLACE INTO monitor_rules(zone,config) VALUES(?,?)",
                            {i, json(ZoneRuleCodec::encode(proposed[i]))});
-    ok = ok && execute("INSERT INTO monitor_actions(time,kind,detail) VALUES(?,'configure',?)",
+    ok = ok && m_database.execute("INSERT INTO monitor_actions(time,kind,detail) VALUES(?,'configure',?)",
                        {utcNow(), QString::fromUtf8(QJsonDocument::fromVariant(rules).toJson(
                                       QJsonDocument::Compact))});
-    if (!ok || !commitTransaction()) {
-        m_db.rollback();
-        fail("保存区域规则失败");
+    if (!ok || !m_database.commitTransaction()) {
+        m_database.rollback();
+        m_database.fail("保存区域规则失败");
         return;
     }
     for (int i = 0; i < 4; ++i) {
@@ -218,6 +157,7 @@ void MonitorService::configure(const QVariantList &rules)
     tick();
 }
 
+// 采集开始或停止
 void MonitorService::session(bool active, bool simulator)
 {
     if (!m_ready) {
@@ -225,17 +165,22 @@ void MonitorService::session(bool active, bool simulator)
             emit sessionRejected();
         return;
     }
-    if (active && m_taskId && simulator != m_simulator) {
+    if (active && m_tasks->active() && simulator != m_simulator) {
         emit logMessage("运行中任务不允许切换数据来源", true);
         emit sessionRejected();
         return;
     }
     if (active) {
-        // Do not let simulated samples recover hardware incidents (or vice versa).
-        auto open = rows(
+        auto open = m_database.rows(
             "SELECT id FROM monitor_alarms WHERE recovered_at IS NULL AND legacy_record IS NULL AND simulator<>? LIMIT 1",
             {simulator});
-        if (!open.isEmpty()) {
+        if (!open) {
+            emit logMessage("无法核实未恢复报警，已拒绝采集，请检查数据库后重试", true);
+            m_acquiring = false;
+            emit sessionRejected();
+            return;
+        }
+        if (!open->isEmpty()) {
             emit logMessage(
                 "存在另一数据源的未恢复报警，采集已拒绝。请切回原数据源。", true);
             m_acquiring = false;
@@ -244,7 +189,6 @@ void MonitorService::session(bool active, bool simulator)
         }
     }
     m_acquiring = active;
-    // A rejected start/stop must not relabel an existing task's data source.
     if (active)
         m_simulator = simulator;
     if (!active)
@@ -253,16 +197,17 @@ void MonitorService::session(bool active, bool simulator)
     tick();
     refresh();
 }
+// 这一路数据失效
 void MonitorService::lost(int zone)
 {
     if (zone < 0 || zone >= 4)
         return;
     m_zones[zone].invalidate();
-    if (m_taskId && m_taskZones.contains(zone))
-        m_stats[zone].invalidate(monotonicMs() - m_started, m_zones[zone].rule.staleMs);
-    emit statusReady(zone, m_zones[zone].rule.name, m_zones[zone].status());
+    m_tasks->lost(zone, monotonicMs(), m_zones[zone].rule.staleMs);
+    emit statusReady(zone, m_zones[zone].rule.name, m_zones[zone].status(), m_zones[zone].validData);
 }
 
+// 一条样本：判断、入库、统计
 void MonitorService::sample(int zone, const QString &name, int slave, double t, double h,
                             qint64 mono, const QString &wall)
 {
@@ -287,159 +232,95 @@ void MonitorService::sample(int zone, const QString &name, int slave, double t, 
         return;
     }
     auto old = m_zones[zone];
-    auto oldStats = m_stats;
+    auto oldStats = m_tasks->stats();
     auto ids = m_alarmIds;
     auto transitions = m_zones[zone].sample(mono, t, h);
-    if (m_taskId && m_taskZones.contains(zone) && mono >= m_started)
-        m_stats[zone].observe(qMax<qint64>(0, mono - m_started), m_interval, m_zones[zone].rule, t,
-                              h);
-    if (!beginTransaction()) {
+    m_tasks->observe(zone, mono, m_zones[zone].rule, t, h);
+    if (!m_database.beginTransaction()) {
         m_zones[zone] = old;
-        m_stats = oldStats;
-        m_error = m_db.lastError().text();
-        fail("存储繁忙，样本未保存");
-        lost(zone); // failed persistence also breaks pending/recovery continuity
+        m_tasks->restoreStats(oldStats);
+        m_database.fail("存储繁忙，样本未保存");
+        lost(zone);
         return;
     }
-    bool ok = execute(
-        "INSERT INTO sensor_history(sample_time,sensor_index,sensor_name,slave_id,temperature,humidity) VALUES(?,?,?,?,?,?)",
-        {wall, zone, name, slave, t, h});
+    bool ok = m_database.execute(
+        "INSERT INTO sensor_history(sample_time,sensor_index,sensor_name,slave_id,temperature,humidity,simulator) VALUES(?,?,?,?,?,?,?)",
+        {wall, zone, name, slave, t, h, m_simulator});
     const auto &r = m_zones[zone].rule;
     for (const auto &change : transitions) {
         if (!ok)
             break;
         int key = zone * 2 + change.metric;
         if (change.kind == AlarmTransition::Raised) {
-            ok = execute(
+            ok = m_database.execute(
                 "INSERT INTO monitor_alarms(zone,name,metric,direction,value,minimum,maximum,raised_at,task_id,simulator,slave_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 {zone, r.name, change.metric, change.direction, change.value,
                  change.metric ? r.humMin : r.tempMin, change.metric ? r.humMax : r.tempMax,
-                 utcNow(), m_taskZones.contains(zone) && m_taskId ? QVariant(m_taskId) : QVariant(),
+                 utcNow(), m_tasks->contains(zone) && m_tasks->active() ? QVariant(m_tasks->id()) : QVariant(),
                  m_simulator, slave});
-            auto result = rows("SELECT last_insert_rowid() AS id");
-            if (!result.isEmpty())
-                m_alarmIds[key] = result.first().toMap()["id"].toLongLong();
+            if (ok) {
+                const auto result = m_database.rows("SELECT last_insert_rowid() AS id");
+                ok = result && !result->isEmpty();
+                if (ok)
+                    m_alarmIds[key] = result->first().toMap()["id"].toLongLong();
+            }
         } else {
-            ok = execute(
+            qint64 affected = 0;
+            ok = m_database.execute(
                 "UPDATE monitor_alarms SET recovered_at=? WHERE id=? AND recovered_at IS NULL",
-                {utcNow(), m_alarmIds[key]});
+                {utcNow(), m_alarmIds[key]}, &affected) && affected == 1;
             m_alarmIds[key] = 0;
         }
     }
-    ok = ok && persistStats();
-    if (!ok || !commitTransaction()) {
-        m_db.rollback();
+    ok = ok && m_tasks->persist();
+    if (!ok || !m_database.commitTransaction()) {
+        m_database.rollback();
         m_zones[zone] = old;
-        m_stats = oldStats;
+        m_tasks->restoreStats(oldStats);
         m_alarmIds = ids;
-        fail("样本/业务事务未保存");
+        m_database.fail("样本/业务事务未保存");
         lost(zone);
         return;
     }
     saved = true;
-    emit statusReady(zone, m_zones[zone].rule.name, m_zones[zone].status());
+    emit statusReady(zone, m_zones[zone].rule.name, m_zones[zone].status(), m_zones[zone].validData);
     for (const auto &c : transitions)
         emit logMessage(QString("【%1】%2 %3")
                             .arg(c.kind == AlarmTransition::Raised ? "报警发生" : "报警恢复",
                                  r.name, c.metric ? "湿度" : "温度"),
                         c.kind == AlarmTransition::Raised);
     if (!transitions.isEmpty()) {
-        if (m_alarmPage.beforeIds.size() == 1)
-            m_alarmPage = {};
+        m_records.resetAlarmsIfFirstPage();
         refresh();
     }
 }
-bool MonitorService::persistStats()
-{
-    if (!m_taskId)
-        return true;
-    for (int z : m_taskZones) {
-        const auto &s = m_stats[z];
-        if (!execute(
-                "UPDATE monitor_task_zones SET samples=?,slots=?,temp_min=?,temp_max=?,hum_min=?,hum_max=?,temp_exceeded_ms=?,hum_exceeded_ms=? WHERE task_id=? AND zone=?",
-                {s.samples, s.occupiedSlots, s.samples ? QVariant(s.tempMin) : QVariant(),
-                 s.samples ? QVariant(s.tempMax) : QVariant(),
-                 s.samples ? QVariant(s.humMin) : QVariant(),
-                 s.samples ? QVariant(s.humMax) : QVariant(), s.tempExceededMs, s.humExceededMs,
-                 m_taskId, z}))
-            return false;
-    }
-    return execute("UPDATE monitor_tasks SET elapsed_ms=? WHERE id=?",
-                   {monotonicMs() - m_started, m_taskId});
-}
+
+// 每秒推进失效判断
 void MonitorService::tick()
 {
     for (int i = 0; i < 4; ++i) {
         m_zones[i].tick(monotonicMs());
-        emit statusReady(i, m_zones[i].rule.name, m_zones[i].status());
+        emit statusReady(i, m_zones[i].rule.name, m_zones[i].status(), m_zones[i].validData);
     }
 }
 
+// 创建任务和规则快照；成功后才重置记录页并刷新界面
 void MonitorService::startTask(const QString &name, const QList<int> &zones, int interval)
 {
-    if (!m_ready || !m_acquiring || m_taskId || zones.isEmpty() || name.trimmed().isEmpty() ||
-        name.size() > 100 || interval < 100 || interval > 60000) {
-        emit logMessage("任务未启动：请先采集、填写名称并选择区域，且只能运行一个任务", true);
-        return;
+    if (m_tasks->start(name, zones, interval, m_ready, m_acquiring, m_simulator, m_zones)) {
+        m_records.resetTasks();
+        refresh();
     }
-    QSet<int> unique;
-    for (int z : zones)
-        if (z < 0 || z >= 4 || unique.contains(z) || !m_zones[z].rule.monitored) {
-            emit logMessage("任务区域无效或暂停监控", true);
-            return;
-        } else
-            unique.insert(z);
-    if (!beginTransaction())
-        return;
-    bool ok = execute(
-        "INSERT INTO monitor_tasks(name,started_at,status,simulator,interval_ms) VALUES(?,?,'running',?,?)",
-        {name.trimmed(), utcNow(), m_simulator, interval});
-    auto result = rows("SELECT last_insert_rowid() AS id");
-    auto id = result.isEmpty() ? 0 : result.first().toMap()["id"].toLongLong();
-    for (int z : zones)
-        ok = ok && execute("INSERT INTO monitor_task_zones(task_id,zone,config) VALUES(?,?,?)",
-                           {id, z, json(ZoneRuleCodec::encode(m_zones[z].rule))});
-    if (!ok || !commitTransaction()) {
-        m_db.rollback();
-        fail("启动任务失败");
-        return;
-    }
-    m_taskId = id;
-    m_started = monotonicMs();
-    m_interval = interval;
-    m_taskZones = zones;
-    m_stats = {};
-    emit taskChanged(true, name);
-    emit logMessage("监测任务已启动：" + name, false);
-    m_taskPage = {};
-    refresh();
 }
+// 结算统计并结束任务；事务失败时继续保留运行中任务
 void MonitorService::finishTask(const QString &status)
 {
-    if (!m_taskId)
-        return;
-    auto saved = m_stats;
-    for (int z : m_taskZones)
-        m_stats[z].accrue(monotonicMs() - m_started, m_zones[z].rule.staleMs);
-    if (!beginTransaction()) {
-        m_stats = saved;
-        return;
+    if (m_tasks->finish(status)) {
+        m_records.resetTasks();
+        refresh();
     }
-    bool ok = persistStats() && execute("UPDATE monitor_tasks SET status=?,ended_at=? WHERE id=?",
-                                        {status, utcNow(), m_taskId});
-    if (!ok || !commitTransaction()) {
-        m_db.rollback();
-        m_stats = saved;
-        fail("结束任务失败，请重试");
-        return;
-    }
-    m_taskId = 0;
-    m_taskZones.clear();
-    emit taskChanged(false, {});
-    emit logMessage("监测任务已结束", false);
-    m_taskPage = {};
-    refresh();
 }
+// 写确认人和备注；数据库组件只执行 SQL，不代替业务校验
 void MonitorService::acknowledge(qint64 id, const QString &person, const QString &note)
 {
     if (!m_ready || person.trimmed().isEmpty() || person.size() > 64 || note.trimmed().isEmpty() ||
@@ -447,204 +328,96 @@ void MonitorService::acknowledge(qint64 id, const QString &person, const QString
         emit logMessage("请填写操作人和处理备注（最长64/1000字）", true);
         return;
     }
-    QSqlQuery q(m_db);
-    q.prepare("UPDATE monitor_alarms SET ack_at=?,operator=?,note=? WHERE id=? AND ack_at IS NULL AND legacy_record IS NULL");
-    q.addBindValue(utcNow());
-    q.addBindValue(person.trimmed());
-    q.addBindValue(note.trimmed());
-    q.addBindValue(id);
-    if (!q.exec()) {
-        m_error = q.lastError().text();
-        fail("确认报警失败");
+    qint64 affected = 0;
+    if (!m_database.execute(
+            "UPDATE monitor_alarms SET ack_at=?,operator=?,note=? WHERE id=? AND ack_at IS NULL AND legacy_record IS NULL",
+            {utcNow(), person.trimmed(), note.trimmed(), id}, &affected)) {
+        m_database.fail("确认报警失败");
         return;
     }
     emit logMessage(
-        q.numRowsAffected() ? "报警已确认，确认不会解除异常状态" : "记录不存在或已经确认", false);
+        affected ? "报警已确认，确认不会解除异常状态" : "记录不存在或已经确认", false);
     refresh();
 }
-void MonitorService::movePage(RecordPage &page, int direction)
-{
-    if (direction == 0) {
-        page = {};
-    } else if (direction < 0 && page.beforeIds.size() > 1) {
-        page.beforeIds.removeLast();
-    } else if (direction > 0 && page.hasMore && page.lastId > 0) {
-        page.beforeIds.append(page.lastId);
-    }
-}
 
+// 清空分页，回到第一页
 void MonitorService::reloadRecords()
 {
-    m_alarmPage = {};
-    m_taskPage = {};
+    m_records.reload();
     refresh();
 }
 
+// 报警翻页或换筛选
 void MonitorService::browseAlarms(int direction, int filter)
 {
-    if (filter >= 0 && filter <= 4 && filter != m_alarmFilter) {
-        m_alarmFilter = filter;
-        m_alarmPage = {};
-    } else {
-        movePage(m_alarmPage, direction);
-    }
+    m_records.browseAlarms(direction, filter);
     refresh();
 }
 
+// 任务翻页
 void MonitorService::browseTasks(int direction)
 {
-    movePage(m_taskPage, direction);
+    m_records.browseTasks(direction);
     refresh();
 }
 
+// 按区域和时间筛报警；无效范围不改变当前筛选
 void MonitorService::filterAlarmHistory(int zone, const QString &from, const QString &to)
 {
-    if (zone < -1 || zone >= 4)
-        return;
-    const auto start = QDateTime::fromString(from, Qt::ISODateWithMs);
-    const auto end = QDateTime::fromString(to, Qt::ISODateWithMs);
-    if ((!from.isEmpty() || !to.isEmpty()) &&
-        (!start.isValid() || !end.isValid() || start > end)) {
-        emit logMessage("报警查询时间范围无效", true);
+    QString error;
+    if (!m_records.filterAlarmHistory(zone, from, to, &error)) {
+        if (!error.isEmpty())
+            emit logMessage(error, true);
         return;
     }
-    m_alarmZone = zone;
-    m_alarmFrom = from.isEmpty() ? QString() : start.toUTC().toString(Qt::ISODateWithMs);
-    m_alarmTo = to.isEmpty() ? QString() : end.toUTC().toString(Qt::ISODateWithMs);
-    m_alarmPage = {};
     refresh();
 }
 
-QVariantMap MonitorService::pageInfo(const RecordPage &page) const
-{
-    return {{"number", page.beforeIds.size()},
-            {"hasPrevious", page.beforeIds.size() > 1},
-            {"hasMore", page.hasMore},
-            {"pageSize", RecordPageSize},
-            {"snapshotId", page.snapshotId}};
-}
-
-QVariantList MonitorService::alarmRecords()
-{
-    // The unique (zone, metric) index bounds normal unrecovered incidents to eight.
-    // Pin them separately so an old incident remains visible on every history page.
-    QVariantList pinned;
-    if (m_alarmFilter != 3 && m_alarmFilter != 4) {
-        QString sql = "SELECT * FROM monitor_alarms WHERE recovered_at IS NULL AND legacy_record IS NULL";
-        QVariantList args;
-        if (m_alarmZone >= 0) {
-            sql += " AND zone=?";
-            args.append(m_alarmZone);
-        }
-        if (m_alarmFilter == 2)
-            sql += " AND ack_at IS NULL";
-        pinned = rows(sql + " ORDER BY id DESC LIMIT 8", args);
-    }
-    m_pinnedAlarms = pinned.size();
-    m_alarmPage.hasMore = false;
-    m_alarmPage.lastId = 0;
-    if (m_alarmFilter == 1)
-        return pinned;
-    if (m_alarmPage.snapshotId == 0) {
-        const auto maximum = rows("SELECT COALESCE(MAX(id),0) AS id FROM monitor_alarms");
-        if (!maximum.isEmpty())
-            m_alarmPage.snapshotId = maximum.first().toMap()["id"].toLongLong();
-    }
-    QString sql = m_alarmFilter == 4
-        ? "SELECT * FROM monitor_alarms WHERE legacy_record IS NOT NULL AND id<=?"
-        : "SELECT * FROM monitor_alarms WHERE legacy_record IS NULL AND recovered_at IS NOT NULL AND id<=?";
-    QVariantList args{m_alarmPage.snapshotId};
-    if (m_alarmZone >= 0) {
-        sql += " AND zone=?";
-        args.append(m_alarmZone);
-    }
-    if (!m_alarmFrom.isEmpty()) {
-        sql += " AND raised_at>=? AND raised_at<=?";
-        args.append(m_alarmFrom);
-        args.append(m_alarmTo);
-    }
-    if (m_alarmFilter == 2)
-        sql += " AND ack_at IS NULL";
-    else if (m_alarmFilter == 3)
-        sql += " AND ack_at IS NOT NULL";
-    if (m_alarmPage.beforeIds.last() > 0) {
-        sql += " AND id<?";
-        args.append(m_alarmPage.beforeIds.last());
-    }
-    sql += " ORDER BY id DESC LIMIT ?";
-    args.append(RecordPageSize + 1);
-    auto history = rows(sql, args);
-    m_alarmPage.hasMore = history.size() > RecordPageSize;
-    if (m_alarmPage.hasMore)
-        history.removeLast();
-    if (!history.isEmpty())
-        m_alarmPage.lastId = history.last().toMap()["id"].toLongLong();
-    pinned.append(history);
-    return pinned;
-}
-
-QVariantList MonitorService::taskRecords()
-{
-    if (m_taskPage.snapshotId == 0) {
-        const auto maximum = rows("SELECT COALESCE(MAX(id),0) AS id FROM monitor_tasks");
-        if (!maximum.isEmpty())
-            m_taskPage.snapshotId = maximum.first().toMap()["id"].toLongLong();
-    }
-    QString sql = "SELECT * FROM monitor_tasks WHERE id<=?";
-    QVariantList args{m_taskPage.snapshotId};
-    if (m_taskPage.beforeIds.last() > 0) {
-        sql += " AND id<?";
-        args.append(m_taskPage.beforeIds.last());
-    }
-    sql += " ORDER BY id DESC LIMIT ?";
-    args.append(RecordPageSize + 1);
-    auto result = rows(sql, args);
-    m_taskPage.hasMore = result.size() > RecordPageSize;
-    if (m_taskPage.hasMore)
-        result.removeLast();
-    m_taskPage.lastId = result.isEmpty() ? 0 : result.last().toMap()["id"].toLongLong();
-    return result;
-}
-
+// 重新组装界面数据：规则/采集状态归本服务，记录/分页归记录组件
 void MonitorService::refresh()
 {
     if (!m_ready)
         return;
-    bool locked = m_taskId != 0;
+    bool locked = m_tasks->active();
     for (auto id : m_alarmIds)
         locked = locked || id != 0;
     emit configurationLocked(locked);
     QVariantList rules;
     for (const auto &z : m_zones)
         rules.append(ZoneRuleCodec::encode(z.rule));
-    const auto alarms = alarmRecords();
-    const auto tasks = taskRecords();
-    auto alarmPage = pageInfo(m_alarmPage);
-    alarmPage["filter"] = m_alarmFilter;
-    alarmPage["pinned"] = m_pinnedAlarms;
+    const auto alarms = m_records.alarmRecords();
+    const auto tasks = m_records.taskRecords();
     emit viewReady({{"rules", rules},
-                    {"taskActive", m_taskId != 0},
+                    {"taskActive", m_tasks->active()},
                     {"acquiring", m_acquiring},
-                    {"alarms", alarms},
-                    {"tasks", tasks},
-                    {"alarmPage", alarmPage},
-                    {"taskPage", pageInfo(m_taskPage)}});
+                    {"alarms", alarms.value_or(QVariantList{})},
+                    {"alarmsOk", alarms.has_value()},
+                    {"tasks", tasks.value_or(QVariantList{})},
+                    {"tasksOk", tasks.has_value()},
+                    {"alarmPage", m_records.alarmPageInfo()},
+                    {"taskPage", m_records.taskPageInfo()}});
 }
+// 生成任务 CSV
 void MonitorService::report(qint64 id)
 {
     if (!m_ready)
         return;
-    auto task = rows("SELECT * FROM monitor_tasks WHERE id=?", {id});
-    if (task.isEmpty())
+    auto task = m_database.rows("SELECT * FROM monitor_tasks WHERE id=?", {id});
+    if (!task || task->isEmpty())
         return;
-    auto t = task.first().toMap();
+    auto t = task->first().toMap();
     if (t["status"] == "running") {
         emit logMessage("请先结束任务再导出最终报告", true);
         return;
     }
-    const auto zones = rows("SELECT * FROM monitor_task_zones WHERE task_id=? ORDER BY zone", {id});
-    emit reportReady(TaskReport::toCsv(t, zones));
+    const auto zones = m_database.rows("SELECT * FROM monitor_task_zones WHERE task_id=? ORDER BY zone", {id});
+    if (!zones || zones->isEmpty()) {
+        emit logMessage("任务区域明细不可用，已取消导出", true);
+        return;
+    }
+    emit reportReady(TaskReport::toCsv(t, *zones));
 }
+// 停任务、关库、放锁；各组件不另开线程，也不另开业务连接
 void MonitorService::shutdown()
 {
     Q_ASSERT(QThread::currentThread() == thread());
@@ -653,8 +426,5 @@ void MonitorService::shutdown()
     if (m_ready)
         finishTask("interrupted");
     m_ready = false;
-    m_db.close();
-    m_db = QSqlDatabase();
-    QSqlDatabase::removeDatabase(m_connection);
-    m_lock.reset();
+    m_database.close();
 }

@@ -1,6 +1,6 @@
 # Windows 发布与安装
 
-发布版本：2026.11.23.1。使用 Release 构建，安装包带 Qt、MinGW 运行库、SerialBus/SerialPort 与 SQLite 插件。
+发布版本：2026.12.12.1。使用 Release 构建，安装包带 Qt、MinGW 运行库、SerialBus/SerialPort 与 SQLite 插件。
 
 双击安装包，默认安装至 `D:\温湿度数据采集系统`，创建或更新桌面快捷方式。便携 ZIP 解压后可运行 `温湿度数据采集系统.exe`。新安装从 `config.example.ini` 创建配置；更新保留原 `config.ini`、`data` 和 `logs`。
 
@@ -9,6 +9,14 @@
 复现打包：先执行 `scripts/verify.ps1 -LifecycleCycles 100`，再执行 `python scripts/package.py`。Qt、编译器、CMake、Ninja、7-Zip、WinRAR 路径可由命令行参数覆盖。需要现有 7-Zip 与 WinRAR SFX 模块，不自动安装工具。
 
 产物写入独立 `dist/release-*`，`dist/latest-release.json` 记录路径及哈希。运行目录有源码清单 `release-manifest.json` 和运行文件校验 `SHA256.json`。`install.ps1` 支持 `-InstallDirectory`、`-NoShortcuts`、`-Quiet` 进行隔离安装验证。当前为本地自解压安装器，没有卸载注册项或代码签名；真实硬件测量和长期运行仍按项目验证说明执行。
+
+## 2026-12-12 读数、报警与采样来源
+
+- 暂停区域监控后仍可查看有效样本。该路失效时温湿度显示为 `--`，已发生的报警继续保留。
+- 重新打开“报警处置”会恢复已查询的区域、时间范围和记录类型。读取失败会明确提示。无法检查未恢复报警时，系统拒绝启动采集。
+- “历史查询”新增来源列和来源筛选。首次启动自动给 `sensor_history` 增加可空的 `simulator` 列。存量样本显示“来源未知”，后续样本标明真实设备或模拟器。
+- 获取单实例锁后才建表、迁移和执行原有 30 天采样保留策略。更新前请备份需要长期保存的历史数据库。
+- 后台组件共用一个业务连接，采样、报警和任务统计同事务提交。8 组 CTest 和 100 轮模拟窗口生命周期测试通过，未进行真实硬件长稳验证。
 
 ## 2026-11-23 意外断线自动重连
 

@@ -6,6 +6,7 @@
 #include <QSet>
 #include <QStringList>
 #include <cmath>
+// 读 INI，缺项用默认值
 AppConfig ConfigStore::load(const QString &path)
 {
     AppConfig config;
@@ -36,6 +37,7 @@ AppConfig ConfigStore::load(const QString &path)
     }
     return config;
 }
+// 检查串口、周期和寄存器映射
 bool ConfigStore::validate(const AppConfig &config, QString *errorMessage)
 {
     QString ignored;
@@ -85,6 +87,7 @@ bool ConfigStore::validate(const AppConfig &config, QString *errorMessage)
     return true;
 }
 
+// 先写临时文件，再原子替换
 bool ConfigStore::save(const QString &path, const AppConfig &config, QString *error)
 {
     if (!validate(config, error))
@@ -95,8 +98,6 @@ bool ConfigStore::save(const QString &path, const AppConfig &config, QString *er
             *error = message;
         return false;
     };
-    // Never stage changes in QSettings' shared backend for the live path.
-    // A failed sync could otherwise expose dirty candidate values to readers.
     QByteArray previous;
     QFile original(path);
     if (original.exists())
@@ -118,7 +119,6 @@ bool ConfigStore::save(const QString &path, const AppConfig &config, QString *er
         return fail("配置暂存失败：" + staging.errorString());
     staging.close();
     {
-        // Starting with the original bytes preserves unknown INI keys.
         QSettings settings(stagingPath, QSettings::IniFormat);
         settings.setValue("Serial/port", config.port);
         settings.setValue("Serial/baud", config.baud);

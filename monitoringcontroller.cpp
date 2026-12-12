@@ -1,9 +1,9 @@
 #include "zonerulecodec.h"
 #include "monitoringcontroller.h"
-#include "databasebootstrap.h"
 #include <QCoreApplication>
 #include <QEvent>
 
+// 建业务线程并接好信号
 MonitoringController::MonitoringController(const QString &path, const AppConfig &defaults,
                                          QObject *parent, SensorTransport *transport)
     : QObject(parent), m_acquisition(nullptr, transport), m_service(new MonitorService)
@@ -56,23 +56,14 @@ MonitoringController::MonitoringController(const QString &path, const AppConfig 
     }
     m_thread.start();
     QMetaObject::invokeMethod(m_service, [s = m_service, path, rules] {
-        QString error;
-        {
-            DatabaseBootstrap schema(path);
-            if (!schema.initialize(&error)) {
-                emit s->logMessage("数据库初始化失败：" + error, true);
-                emit s->initialized(false);
-                return;
-            }
-            if (!schema.cleanupOldData(30, &error))
-                emit s->logMessage("旧历史清理失败：" + error, true);
-        }
         s->initialize(path, rules);
     });
 }
+// 析构时兜底关闭
 MonitoringController::~MonitoringController() {
     shutdown();
 }
+// 检查就绪状态后开始采集
 bool MonitoringController::start(const AppConfig &config)
 {
     if (m_shuttingDown || !m_ready) {
@@ -84,9 +75,11 @@ bool MonitoringController::start(const AppConfig &config)
     m_sessionConfig = config;
     return m_acquisition.start(config);
 }
+// 停采集
 void MonitoringController::stop() {
     m_acquisition.stop();
 }
+// 按顺序收掉线程和数据库
 void MonitoringController::shutdown()
 {
     if (m_shuttingDown) return;
@@ -100,10 +93,11 @@ void MonitoringController::shutdown()
         s->shutdown();
         QThread::currentThread()->quit();
     });
-    m_thread.wait(); // producers stopped; bounded accepted work drains before shutdown
+    m_thread.wait();
     m_service = nullptr;
     QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
 }
+// 汇总采集和存储统计
 QVariantMap MonitoringController::metrics() const
 {
     auto result = m_acquisition.metrics();

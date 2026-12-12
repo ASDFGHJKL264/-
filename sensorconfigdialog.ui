@@ -1,0 +1,397 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+ <class>SensorConfigDialog</class>
+ <widget class="QDialog" name="SensorConfigDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>820</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>传感器配置</string>
+  </property>
+  <layout class="QVBoxLayout" name="sensorConfigLayout">
+   <item>
+    <layout class="QGridLayout" name="sensorConfigGrid" columnstretch="0,0,1,0,1,0,0">
+     <item row="0" column="0" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader0">
+       <property name="text">
+        <string>模块</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader1">
+       <property name="text">
+        <string>启用</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="2" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader2">
+       <property name="text">
+        <string>名称</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="3" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader3">
+       <property name="text">
+        <string>站地址</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="4" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader4">
+       <property name="text">
+        <string>寄存器类型</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="5" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader5">
+       <property name="text">
+        <string>温度地址</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="6" rowspan="1" colspan="1">
+      <widget class="QLabel" name="sensorHeader6">
+       <property name="text">
+        <string>湿度地址</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="0" rowspan="1" colspan="1">
+      <widget class="QLabel" name="moduleLabel1">
+       <property name="text">
+        <string>模块1</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1" rowspan="1" colspan="1">
+      <widget class="QCheckBox" name="sensorEnabled1">
+       <property name="text">
+        <string></string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="2" rowspan="1" colspan="1">
+      <widget class="QLineEdit" name="sensorName1"></widget>
+     </item>
+     <item row="1" column="3" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="slaveId1">
+       <property name="minimum">
+        <number>1</number>
+       </property>
+       <property name="maximum">
+        <number>247</number>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="4" rowspan="1" colspan="1">
+      <widget class="QComboBox" name="registerType1">
+       <item>
+        <property name="text">
+         <string>保持寄存器（功能码03）</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>输入寄存器（功能码04）</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item row="1" column="5" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="temperatureRegister1">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="6" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="humidityRegister1">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="0" rowspan="1" colspan="1">
+      <widget class="QLabel" name="moduleLabel2">
+       <property name="text">
+        <string>模块2</string>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="1" rowspan="1" colspan="1">
+      <widget class="QCheckBox" name="sensorEnabled2">
+       <property name="text">
+        <string></string>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="2" rowspan="1" colspan="1">
+      <widget class="QLineEdit" name="sensorName2"></widget>
+     </item>
+     <item row="2" column="3" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="slaveId2">
+       <property name="minimum">
+        <number>1</number>
+       </property>
+       <property name="maximum">
+        <number>247</number>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="4" rowspan="1" colspan="1">
+      <widget class="QComboBox" name="registerType2">
+       <item>
+        <property name="text">
+         <string>保持寄存器（功能码03）</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>输入寄存器（功能码04）</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item row="2" column="5" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="temperatureRegister2">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="6" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="humidityRegister2">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="0" rowspan="1" colspan="1">
+      <widget class="QLabel" name="moduleLabel3">
+       <property name="text">
+        <string>模块3</string>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="1" rowspan="1" colspan="1">
+      <widget class="QCheckBox" name="sensorEnabled3">
+       <property name="text">
+        <string></string>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="2" rowspan="1" colspan="1">
+      <widget class="QLineEdit" name="sensorName3"></widget>
+     </item>
+     <item row="3" column="3" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="slaveId3">
+       <property name="minimum">
+        <number>1</number>
+       </property>
+       <property name="maximum">
+        <number>247</number>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="4" rowspan="1" colspan="1">
+      <widget class="QComboBox" name="registerType3">
+       <item>
+        <property name="text">
+         <string>保持寄存器（功能码03）</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>输入寄存器（功能码04）</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item row="3" column="5" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="temperatureRegister3">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="6" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="humidityRegister3">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="0" rowspan="1" colspan="1">
+      <widget class="QLabel" name="moduleLabel4">
+       <property name="text">
+        <string>模块4</string>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="1" rowspan="1" colspan="1">
+      <widget class="QCheckBox" name="sensorEnabled4">
+       <property name="text">
+        <string></string>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="2" rowspan="1" colspan="1">
+      <widget class="QLineEdit" name="sensorName4"></widget>
+     </item>
+     <item row="4" column="3" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="slaveId4">
+       <property name="minimum">
+        <number>1</number>
+       </property>
+       <property name="maximum">
+        <number>247</number>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="4" rowspan="1" colspan="1">
+      <widget class="QComboBox" name="registerType4">
+       <item>
+        <property name="text">
+         <string>保持寄存器（功能码03）</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>输入寄存器（功能码04）</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item row="4" column="5" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="temperatureRegister4">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="6" rowspan="1" colspan="1">
+      <widget class="QSpinBox" name="humidityRegister4">
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>65535</number>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="simulatorCheck">
+     <property name="text">
+      <string>使用内置模拟器（不需要硬件）</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="intervalLayout">
+     <item>
+      <widget class="QLabel" name="intervalLabel">
+       <property name="text">
+        <string>目标轮询周期(ms，通信耗时另计)：</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSpinBox" name="pollInterval">
+       <property name="minimum">
+        <number>100</number>
+       </property>
+       <property name="maximum">
+        <number>60000</number>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QLabel" name="sensorHint">
+     <property name="text">
+      <string>说明：每个启用模块必须使用不同站地址。保存后立即生效，下次启动自动加载。未连接的模块建议不要启用。</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Save</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources />
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>SensorConfigDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>SensorConfigDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

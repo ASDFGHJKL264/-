@@ -13,11 +13,13 @@
 #include <QSet>
 #include <QScopeGuard>
 
+// 记住库路径，生成临时连接名
 DatabaseBootstrap::DatabaseBootstrap(const QString &path)
     : m_connectionName("environment-monitor-" + QUuid::createUuid().toString(QUuid::WithoutBraces)), m_path(path)
 {
 }
 
+// 关连接并从 Qt 注销
 DatabaseBootstrap::~DatabaseBootstrap()
 {
     if (m_database.isValid())
@@ -26,16 +28,19 @@ DatabaseBootstrap::~DatabaseBootstrap()
     QSqlDatabase::removeDatabase(m_connectionName);
 }
 
+// 返回库文件路径
 QString DatabaseBootstrap::databasePath() const
 {
     return m_path.isEmpty() ? QCoreApplication::applicationDirPath() + "/data/environment.db" : m_path;
 }
 
+// 返回当前连接名
 QString DatabaseBootstrap::connectionName() const
 {
     return m_connectionName;
 }
 
+// 打开库、建样本表、清旧数据
 bool DatabaseBootstrap::initialize(QString *errorMessage)
 {
     QDir().mkpath(QFileInfo(databasePath()).absolutePath());
@@ -54,7 +59,8 @@ bool DatabaseBootstrap::initialize(QString *errorMessage)
     return executeSchema(errorMessage);
 }
 
-bool DatabaseBootstrap::executeSchema(QString *errorMessage)//数据库建表，历史样本表
+// 建样本表和索引
+bool DatabaseBootstrap::executeSchema(QString *errorMessage)
 {
     QSqlQuery query(m_database);
     const QStringList statements = {
@@ -65,7 +71,8 @@ bool DatabaseBootstrap::executeSchema(QString *errorMessage)//数据库建表，
         "sensor_name TEXT NOT NULL,"
         "slave_id INTEGER NOT NULL,"
         "temperature REAL NOT NULL,"
-        "humidity REAL NOT NULL)",
+        "humidity REAL NOT NULL,"
+        "simulator INTEGER)",
         "CREATE INDEX IF NOT EXISTS idx_history_time ON sensor_history(sample_time)",
         "CREATE INDEX IF NOT EXISTS idx_history_sensor_time "
         "ON sensor_history(sensor_index, sample_time)"
@@ -77,9 +84,17 @@ bool DatabaseBootstrap::executeSchema(QString *errorMessage)//数据库建表，
             return false;
         }
     }
+    // 旧记录来源无法追溯，使用 NULL，不能默认归为真实硬件。
+    if (m_database.record("sensor_history").indexOf("simulator") < 0 &&
+        !query.exec("ALTER TABLE sensor_history ADD COLUMN simulator INTEGER")) {
+        if (errorMessage)
+            *errorMessage = query.lastError().text();
+        return false;
+    }
     return true;
 }
 
+// 删除超过保留期的样本
 bool DatabaseBootstrap::cleanupOldData(int retentionDays, QString *errorMessage)
 {
     const QString cutoff = QDateTime::currentDateTime().addDays(-retentionDays)
@@ -121,8 +136,6 @@ bool migrateAlarmHistory(QSqlDatabase &db, QString &error)
         return false;
     }
     auto rollback = qScopeGuard([&db] { db.rollback(); });
-    // ALTER and the copy/drop share one transaction: a failed migration leaves the old
-    // table and every record intact. Do not infer missing lifecycle/source information.
     QSet<QString> columns;
     {
         QSqlQuery q(db);
@@ -189,7 +202,7 @@ bool migrateAlarmHistory(QSqlDatabase &db, QString &error)
                 error = q.lastError().text();
                 return false;
             }
-        } // Finish the SELECT before changing the table schema.
+        }
         if (!execute("DROP TABLE alarm_history"))
             return false;
     }
@@ -201,8 +214,9 @@ bool migrateAlarmHistory(QSqlDatabase &db, QString &error)
     return true;
 }
 
-} // namespace
+}
 
+// 建业务表，并迁移旧报警
 bool DatabaseBootstrap::initializeMonitoring(QSqlDatabase &db, QString *errorMessage)
 {
     QString error;

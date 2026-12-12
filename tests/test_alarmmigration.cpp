@@ -80,7 +80,6 @@ bool addLegacy(Inspector &inspector, int id, const QString &type = QStringLitera
     if (!q.prepare("INSERT INTO alarm_history VALUES(?,?,?,?,?,?,?,?,?)"))
         return false;
     q.addBindValue(id);
-    // Deliberately older than the raw-history retention window. Migration must run intact.
     q.addBindValue(QString("2020-01-02T03:04:%1.123+08:00").arg(id % 60, 2, 10, QChar('0')));
     q.addBindValue(0);
     q.addBindValue(QString("旧区域\"%1\n备注").arg(id));
@@ -165,8 +164,6 @@ private slots:
         QVERIFY(!locks.isEmpty());
         QVERIFY(!locks.last()[0].toBool());
 
-        // Archived occurrences have no known recovery or source; they must not acquire a
-        // fabricated active status, source, acknowledgement, or recovery timestamp.
         QSet<int> originalIds;
         qint64 anyArchivedId = 0;
         {
@@ -199,7 +196,6 @@ private slots:
         }
         QCOMPARE(originalIds.size(), 208);
 
-        // Pagination reaches all original occurrences without duplicates and without pins.
         service.browseAlarms(0, 4);
         QSet<qint64> archivedIds;
         int pages = 0;
@@ -237,7 +233,6 @@ private slots:
         service.session(true, true);
         QCOMPARE(rejected.size(), 0);
 
-        // A new event is written only once and carries its actual address.
         service.browseAlarms(0, 0);
         service.sample(0, "新模块", 23, 80, 50, MonitorService::monotonicMs(),
                        QDateTime::currentDateTime().toString(Qt::ISODateWithMs));
@@ -284,7 +279,7 @@ private slots:
         QCOMPARE(view(views)["alarmPage"].toMap()["pinned"].toInt(), 1);
         QCOMPARE(view(views)["alarms"].toList().first().toMap()["id"].toInt(), 7);
         service.session(true, true);
-        QCOMPARE(rejected.size(), 1); // A real hardware alarm still blocks simulator recovery.
+        QCOMPARE(rejected.size(), 1);
         service.session(true, false);
         QCOMPARE(rejected.size(), 1);
         service.sample(0, "真实模块", 17, 25, 50, MonitorService::monotonicMs(),

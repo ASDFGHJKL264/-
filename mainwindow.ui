@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <ui version="4.0">
  <class>MainWindow</class>
  <widget class="QMainWindow" name="MainWindow">
@@ -6,26 +6,666 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>800</width>
-    <height>600</height>
+    <width>1100</width>
+    <height>860</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>MainWindow</string>
+   <string>基于 Modbus RTU 的温湿度数据采集</string>
   </property>
-  <widget class="QWidget" name="centralwidget"/>
-  <widget class="QMenuBar" name="menubar">
-   <property name="geometry">
-    <rect>
-     <x>0</x>
-     <y>0</y>
-     <width>800</width>
-     <height>22</height>
-    </rect>
-   </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout" stretch="1,1">
+    <property name="spacing">
+     <number>6</number>
+    </property>
+    <property name="leftMargin">
+     <number>10</number>
+    </property>
+    <property name="rightMargin">
+     <number>10</number>
+    </property>
+    <property name="topMargin">
+     <number>8</number>
+    </property>
+    <property name="bottomMargin">
+     <number>8</number>
+    </property>
+    <item>
+     <widget class="QWidget" name="monitorOverview">
+      <layout class="QGridLayout" name="overviewLayout" columnstretch="1,1">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <property name="horizontalSpacing">
+        <number>10</number>
+       </property>
+       <item row="0" column="0" rowspan="1" colspan="1">
+        <widget class="QWidget" name="monitorControls">
+         <layout class="QVBoxLayout" name="controlsLayout" stretch="0,1">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <item>
+           <widget class="QGroupBox" name="communicationGroup">
+            <property name="title">
+             <string>通信参数</string>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <layout class="QGridLayout" name="communicationLayout" columnstretch="0,1,0,1">
+             <item row="0" column="0" rowspan="1" colspan="1">
+              <widget class="QLabel" name="portLabel">
+               <property name="text">
+                <string>端口号：</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1" rowspan="1" colspan="1">
+              <widget class="QComboBox" name="portCombo"></widget>
+             </item>
+             <item row="0" column="2" rowspan="1" colspan="1">
+              <widget class="QLabel" name="baudLabel">
+               <property name="text">
+                <string>波特率：</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="3" rowspan="1" colspan="1">
+              <widget class="QComboBox" name="baudCombo">
+               <item>
+                <property name="text">
+                 <string>9600</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>19200</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>38400</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>115200</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="1" column="0" rowspan="1" colspan="1">
+              <widget class="QLabel" name="dataBitsLabel">
+               <property name="text">
+                <string>数据位：</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1" rowspan="1" colspan="1">
+              <widget class="QComboBox" name="dataBitsCombo">
+               <item>
+                <property name="text">
+                 <string>5</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>6</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>7</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>8</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="1" column="2" rowspan="1" colspan="1">
+              <widget class="QLabel" name="stopBitsLabel">
+               <property name="text">
+                <string>停止位：</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="3" rowspan="1" colspan="1">
+              <widget class="QComboBox" name="stopBitsCombo">
+               <item>
+                <property name="text">
+                 <string>1</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>2</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="2" column="0" rowspan="1" colspan="1">
+              <widget class="QLabel" name="parityLabel">
+               <property name="text">
+                <string>校验位：</string>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1" rowspan="1" colspan="1">
+              <widget class="QComboBox" name="parityCombo">
+               <item>
+                <property name="text">
+                 <string>无校验</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>奇校验</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>偶校验</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="3" column="0" rowspan="1" colspan="4">
+              <layout class="QHBoxLayout" name="connectionButtons">
+               <item>
+                <widget class="QPushButton" name="connectButton">
+                 <property name="text">
+                  <string>建立连接</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="disconnectButton">
+                 <property name="text">
+                  <string>断开连接</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="saveConfigButton">
+                 <property name="text">
+                  <string>保存参数配置</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item row="4" column="0" rowspan="1" colspan="4">
+              <layout class="QHBoxLayout" name="connectionStatusLayout" stretch="0,1">
+               <item>
+                <widget class="QCheckBox" name="autoReconnect">
+                 <property name="text">
+                  <string>意外断线自动重连</string>
+                 </property>
+                 <property name="toolTip">
+                  <string>只重试本次选择的端口；采集中不可更改。点击断开连接可取消等待或连接尝试。</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QLabel" name="connectionState">
+                 <property name="text">
+                  <string>通信状态：采集已停止</string>
+                 </property>
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QWidget" name="sensorOverview">
+            <layout class="QGridLayout" name="sensorGrid">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <property name="verticalSpacing">
+              <number>6</number>
+             </property>
+             <item row="0" column="0" rowspan="1" colspan="1">
+              <widget class="QGroupBox" name="sensorBox1">
+               <property name="title">
+                <string>温湿度模块1</string>
+               </property>
+               <layout class="QVBoxLayout" name="sensorBoxLayout1">
+                <item>
+                 <layout class="QHBoxLayout" name="humidityLayout1">
+                  <item>
+                   <widget class="QLabel" name="humidityLabel1">
+                    <property name="text">
+                     <string>湿度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="humidityEdit1">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,200,80);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="humidityUnit1">
+                    <property name="text">
+                     <string>%</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="temperatureLayout1">
+                  <item>
+                   <widget class="QLabel" name="temperatureLabel1">
+                    <property name="text">
+                     <string>温度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="temperatureEdit1">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,160,0);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="temperatureUnit1">
+                    <property name="text">
+                     <string>℃</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="0" column="1" rowspan="1" colspan="1">
+              <widget class="QGroupBox" name="sensorBox2">
+               <property name="title">
+                <string>温湿度模块2</string>
+               </property>
+               <layout class="QVBoxLayout" name="sensorBoxLayout2">
+                <item>
+                 <layout class="QHBoxLayout" name="humidityLayout2">
+                  <item>
+                   <widget class="QLabel" name="humidityLabel2">
+                    <property name="text">
+                     <string>湿度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="humidityEdit2">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,200,80);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="humidityUnit2">
+                    <property name="text">
+                     <string>%</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="temperatureLayout2">
+                  <item>
+                   <widget class="QLabel" name="temperatureLabel2">
+                    <property name="text">
+                     <string>温度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="temperatureEdit2">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,160,0);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="temperatureUnit2">
+                    <property name="text">
+                     <string>℃</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="1" column="0" rowspan="1" colspan="1">
+              <widget class="QGroupBox" name="sensorBox3">
+               <property name="title">
+                <string>温湿度模块3</string>
+               </property>
+               <layout class="QVBoxLayout" name="sensorBoxLayout3">
+                <item>
+                 <layout class="QHBoxLayout" name="humidityLayout3">
+                  <item>
+                   <widget class="QLabel" name="humidityLabel3">
+                    <property name="text">
+                     <string>湿度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="humidityEdit3">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,200,80);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="humidityUnit3">
+                    <property name="text">
+                     <string>%</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="temperatureLayout3">
+                  <item>
+                   <widget class="QLabel" name="temperatureLabel3">
+                    <property name="text">
+                     <string>温度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="temperatureEdit3">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,160,0);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="temperatureUnit3">
+                    <property name="text">
+                     <string>℃</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="1" column="1" rowspan="1" colspan="1">
+              <widget class="QGroupBox" name="sensorBox4">
+               <property name="title">
+                <string>温湿度模块4</string>
+               </property>
+               <layout class="QVBoxLayout" name="sensorBoxLayout4">
+                <item>
+                 <layout class="QHBoxLayout" name="humidityLayout4">
+                  <item>
+                   <widget class="QLabel" name="humidityLabel4">
+                    <property name="text">
+                     <string>湿度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="humidityEdit4">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,200,80);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="humidityUnit4">
+                    <property name="text">
+                     <string>%</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <layout class="QHBoxLayout" name="temperatureLayout4">
+                  <item>
+                   <widget class="QLabel" name="temperatureLabel4">
+                    <property name="text">
+                     <string>温度值：</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLineEdit" name="temperatureEdit4">
+                    <property name="text">
+                     <string>--</string>
+                    </property>
+                    <property name="readOnly">
+                     <bool>true</bool>
+                    </property>
+                    <property name="styleSheet">
+                     <string>background-color:rgb(0,160,0);color:black;font-size:14px;padding:4px;</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QLabel" name="temperatureUnit4">
+                    <property name="text">
+                     <string>℃</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+               </layout>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item row="0" column="1" rowspan="1" colspan="1">
+        <widget class="QGroupBox" name="logGroup">
+         <property name="title">
+          <string>系统日志</string>
+         </property>
+         <layout class="QVBoxLayout" name="logLayout">
+          <item>
+           <widget class="QTextEdit" name="logText">
+            <property name="readOnly">
+             <bool>true</bool>
+            </property>
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>45</height>
+             </size>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="plotGroup">
+      <property name="title">
+       <string>实时温湿度曲线</string>
+      </property>
+      <layout class="QVBoxLayout" name="plotLayout">
+       <item>
+        <layout class="QHBoxLayout" name="plotButtons">
+         <item>
+          <widget class="QPushButton" name="pausePlotButton">
+           <property name="text">
+            <string>暂停曲线</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="exportPlotButton">
+           <property name="text">
+            <string>导出曲线图片</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QCustomPlot" name="realtimePlot">
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>280</height>
+          </size>
+         </property>
+         <property name="toolTip">
+          <string>实时曲线：运行时绘制温湿度数据</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
   </widget>
-  <widget class="QStatusBar" name="statusbar"/>
+  <widget class="QMenuBar" name="menubar">
+   <widget class="QMenu" name="settingsMenu">
+    <property name="title">
+     <string>设置</string>
+    </property>
+    <addaction name="sensorConfigAction" />
+   </widget>
+   <widget class="QMenu" name="monitorMenu">
+    <property name="title">
+     <string>区域监控</string>
+    </property>
+    <addaction name="openMonitoringAction" />
+   </widget>
+   <addaction name="settingsMenu" />
+   <addaction name="openHistoryQuery" />
+   <addaction name="monitorMenu" />
+  </widget>
+  <widget class="QStatusBar" name="statusbar"></widget>
+  <action name="sensorConfigAction">
+   <property name="text">
+    <string>传感器配置</string>
+   </property>
+  </action>
+  <action name="openHistoryQuery">
+   <property name="text">
+    <string>历史查询</string>
+   </property>
+  </action>
+  <action name="openMonitoringAction">
+   <property name="text">
+    <string>区域规则 / 报警处置 / 监测任务</string>
+   </property>
+  </action>
  </widget>
- <resources/>
- <connections/>
+ <customwidgets>
+  <customwidget>
+   <class>QCustomPlot</class>
+   <extends>QWidget</extends>
+   <header>qcustomplot.h</header>
+   <container>0</container>
+  </customwidget>
+ </customwidgets>
+ <resources />
+ <connections></connections>
 </ui>

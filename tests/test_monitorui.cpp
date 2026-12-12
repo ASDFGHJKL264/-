@@ -16,11 +16,137 @@
 #include <QCheckBox>
 #include <QDateTimeEdit>
 #include "databasebootstrap.h"
+#include "sensorconfigdialog.h"
+#include "appconfig.h"
+#include <QSpinBox>
+#include <QDoubleSpinBox>
+#include <QPlainTextEdit>
+#include <QDialogButtonBox>
 
 class MonitorUiTest : public QObject
 {
     Q_OBJECT
   private slots:
+
+    void designerSensorFieldsMapToTheCorrectModules()
+    {
+        QTemporaryDir dir;
+        auto config = ConfigStore::load(dir.filePath("config.ini"));
+        SensorConfigDialog dialog(config);
+        for (int i = 1; i <= 4; ++i) {
+            dialog.findChild<QCheckBox *>(QString("sensorEnabled%1").arg(i))->setChecked(true);
+            dialog.findChild<QLineEdit *>(QString("sensorName%1").arg(i))->setText(QString("区域%1").arg(i));
+            dialog.findChild<QSpinBox *>(QString("slaveId%1").arg(i))->setValue(10 + i);
+            dialog.findChild<QComboBox *>(QString("registerType%1").arg(i))->setCurrentIndex(i % 2);
+            dialog.findChild<QSpinBox *>(QString("temperatureRegister%1").arg(i))->setValue(20 + i);
+            dialog.findChild<QSpinBox *>(QString("humidityRegister%1").arg(i))->setValue(30 + i);
+        }
+        dialog.findChild<QCheckBox *>("simulatorCheck")->setChecked(true);
+        dialog.findChild<QSpinBox *>("pollInterval")->setValue(1200);
+        dialog.show();
+        QVERIFY(dialog.grab().save("designer-sensor-config.png"));
+        dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        dialog.applyTo(config);
+        QVERIFY(config.simulatorEnabled);
+        QCOMPARE(config.pollIntervalMs, 1200);
+        for (int i = 0; i < 4; ++i) {
+            const auto &sensor = config.sensors[i];
+            QVERIFY(sensor.enabled);
+            QCOMPARE(sensor.name, QString("区域%1").arg(i + 1));
+            QCOMPARE(sensor.slaveId, 11 + i);
+            QCOMPARE(sensor.useInputRegisters, (i + 1) % 2 == 1);
+            QCOMPARE(sensor.temperatureRegister, 21 + i);
+            QCOMPARE(sensor.humidityRegister, 31 + i);
+        }
+    }
+
+    void designerRulesAndAcknowledgementPersistUserInput()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("designer-ui.db");
+        {
+            DatabaseBootstrap schema(path);
+            QVERIFY(schema.initialize());
+        }
+        QVariantList defaults;
+        for (int i = 0; i < 4; ++i) {
+            ZoneRule rule;
+            rule.name = QString("区域%1").arg(i + 1);
+            rule.holdMs = 0;
+            defaults.append(ZoneRuleCodec::encode(rule));
+        }
+        MonitorService service;
+        MonitorController controller(&service);
+        service.initialize(path, defaults);
+        MonitorDialog dialog(&controller, {0, 1, 2, 3}, 500);
+        dialog.show();
+        QTRY_COMPARE(dialog.findChild<QLineEdit *>("ruleName1")->text(), QString("区域1"));
+        for (int i = 1; i <= 4; ++i) {
+            dialog.findChild<QLineEdit *>(QString("ruleName%1").arg(i))->setText(QString("新区域%1").arg(i));
+            dialog.findChild<QCheckBox *>(QString("ruleMonitored%1").arg(i))->setChecked(i % 2 == 1);
+            const double values[] = {-10.0 - i, 40.0 + i, 15.0 + i, 80.0 + i, 0.5, 1.5};
+            for (int c = 0; c < 6; ++c)
+                dialog.findChild<QDoubleSpinBox *>(QString("ruleValue%1_%2").arg(i).arg(c))->setValue(values[c]);
+            dialog.findChild<QSpinBox *>(QString("ruleSeconds%1_0").arg(i))->setValue(0);
+            dialog.findChild<QSpinBox *>(QString("ruleSeconds%1_1").arg(i))->setValue(i);
+            dialog.findChild<QSpinBox *>(QString("ruleSeconds%1_2").arg(i))->setValue(10 + i);
+        }
+        QSignalSpy views(&service, &MonitorService::viewReady);
+        dialog.findChild<QPushButton *>("saveRulesButton")->click();
+        QTRY_VERIFY(!views.isEmpty());
+        const auto rules = views.last()[0].toMap()["rules"].toList();
+        QCOMPARE(rules.size(), 4);
+        for (int i = 0; i < 4; ++i) {
+            const auto rule = ZoneRuleCodec::decode(rules[i].toMap());
+            QCOMPARE(rule.name, QString("新区域%1").arg(i + 1));
+            QCOMPARE(rule.monitored, i % 2 == 0);
+            QCOMPARE(rule.tempMin, -11.0 - i);
+            QCOMPARE(rule.tempMax, 41.0 + i);
+            QCOMPARE(rule.humMin, 16.0 + i);
+            QCOMPARE(rule.humMax, 81.0 + i);
+            QCOMPARE(rule.tempHysteresis, 0.5);
+            QCOMPARE(rule.humHysteresis, 1.5);
+            QCOMPARE(rule.holdMs, 0);
+            QCOMPARE(rule.recoveryMs, (i + 1) * 1000);
+            QCOMPARE(rule.staleMs, (11 + i) * 1000);
+        }
+        service.session(true, true);
+        service.sample(0, "模块1", 1, 80, 50, MonitorService::monotonicMs(),
+                       QDateTime::currentDateTime().toString(Qt::ISODateWithMs));
+        dialog.findChild<QTabWidget *>()->setCurrentIndex(1);
+        auto *alarms = dialog.findChild<QTableWidget *>("businessAlarmTable");
+        QTRY_COMPARE(alarms->rowCount(), 1);
+        alarms->selectRow(0);
+        bool cancelled = false;
+        QTimer::singleShot(0, &dialog, [&] {
+            auto *form = dialog.findChild<QDialog *>("AlarmAcknowledgementDialog");
+            if (form) {
+                cancelled = true;
+                form->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
+            }
+        });
+        dialog.findChild<QPushButton *>("acknowledgeAlarmButton")->click();
+        QVERIFY(cancelled);
+        QCOMPARE(alarms->item(0, 6)->text(), QString("未确认"));
+        bool accepted = false;
+        QTimer::singleShot(0, &dialog, [&] {
+            auto *form = dialog.findChild<QDialog *>("AlarmAcknowledgementDialog");
+            if (form) {
+                accepted = true;
+                form->findChild<QLineEdit *>("operatorName")->setText("操作员甲");
+                form->findChild<QPlainTextEdit *>("handlingNote")->setPlainText("已检查设备\n等待恢复");
+                form->grab().save("designer-alarm-acknowledgement.png");
+                form->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+            }
+        });
+        dialog.findChild<QPushButton *>("acknowledgeAlarmButton")->click();
+        QVERIFY(accepted);
+        QTRY_COMPARE(alarms->item(0, 8)->text(), QString("操作员甲"));
+        QCOMPARE(alarms->item(0, 9)->text(), QString("已检查设备\n等待恢复"));
+        QCOMPARE(alarms->item(0, 7)->text(), QString("未恢复"));
+        service.shutdown();
+    }
     void legacyArchiveSharesAlarmWindowWithoutFakeLifecycle()
     {
         QTemporaryDir dir;
@@ -60,7 +186,7 @@ class MonitorUiTest : public QObject
         auto *from = dialog.findChild<QDateTimeEdit *>("alarmTimeFrom");
         auto *to = dialog.findChild<QDateTimeEdit *>("alarmTimeTo");
         QVERIFY(zone && search && useTime && from && to);
-        zone->setCurrentIndex(2); // Region 2 has no archived occurrences.
+        zone->setCurrentIndex(2);
         search->click();
         QTRY_COMPARE(alarms->rowCount(), 0);
         zone->setCurrentIndex(1);
@@ -69,7 +195,17 @@ class MonitorUiTest : public QObject
         to->setDateTime(occurred.toLocalTime());
         useTime->setChecked(true);
         search->click();
-        QTRY_COMPARE(alarms->rowCount(), 1); // Same instant in a different timezone, inclusive endpoints.
+        QTRY_COMPARE(alarms->rowCount(), 1);
+        {
+            MonitorDialog reopened(&uiController, {0}, 500);
+            auto *table = reopened.findChild<QTableWidget *>("businessAlarmTable");
+            QTRY_COMPARE(table->rowCount(), 1);
+            QCOMPARE(reopened.findChild<QComboBox *>("alarmZoneFilter")->currentData().toInt(), 0);
+            QCOMPARE(reopened.findChild<QComboBox *>("alarmRecordFilter")->currentIndex(), 4);
+            QVERIFY(reopened.findChild<QCheckBox *>("alarmUseTimeFilter")->isChecked());
+            QCOMPARE(reopened.findChild<QDateTimeEdit *>("alarmTimeFrom")->dateTime().toUTC(), occurred);
+            QCOMPARE(reopened.findChild<QDateTimeEdit *>("alarmTimeTo")->dateTime().toUTC(), occurred);
+        }
         from->setDateTime(occurred.addMSecs(1).toLocalTime());
         to->setDateTime(occurred.addSecs(1).toLocalTime());
         search->click();
@@ -251,7 +387,6 @@ class MonitorUiTest : public QObject
             QCOMPARE(tasks->item(tasks->currentRow(), 0)->text(), QString("1"));
             service.refresh();
             QCOMPARE(tasks->item(tasks->currentRow(), 0)->text(), QString("1"));
-            // Test the actual export click without opening a file dialog or writing user files.
             QObject::disconnect(&uiController, SIGNAL(reportReady(QString)), &dialog, nullptr);
             QSignalSpy reports(&service, &MonitorService::reportReady);
             QTest::mouseClick(dialog.findChild<QPushButton *>("exportTaskReport"), Qt::LeftButton);

@@ -1,4 +1,6 @@
 #include "monitordialog.h"
+#include "ui_monitordialog.h"
+#include "ui_alarmacknowledgementdialog.h"
 #include "monitorcontroller.h"
 #include "zonerulecodec.h"
 #include <QTableWidget>
@@ -11,8 +13,6 @@
 #include <QSpinBox>
 #include <QDoubleSpinBox>
 #include <QTabWidget>
-#include <QVBoxLayout>
-#include <QInputDialog>
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QSaveFile>
@@ -23,16 +23,6 @@
 
 namespace
 {
-QTableWidget *table(const QStringList &headers)
-{
-    auto *t = new QTableWidget(0, headers.size());
-    t->setHorizontalHeaderLabels(headers);
-    t->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    t->setSelectionBehavior(QAbstractItemView::SelectRows);
-    t->setSelectionMode(QAbstractItemView::SingleSelection);
-    t->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    return t;
-}
 QString selectedId(QTableWidget *table)
 {
     const int row = table->currentRow();
@@ -48,59 +38,96 @@ void restoreSelection(QTableWidget *table, const QString &id)
             break;
         }
 }
-} // namespace
+}
+// 搭三个页签和表格
 MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &enabled, int interval,
                              QWidget *parent)
     : QDialog(parent), m_controller(controller), m_enabled(enabled), m_interval(interval)
 {
-    setWindowTitle("实验室区域监控 / 报警处置 / 监测任务");
-    resize(1160, 650);
-    auto *root = new QVBoxLayout(this);
-    auto *tabs = new QTabWidget;
-    root->addWidget(tabs);
-    auto *rulesPage = new QWidget;
-    auto *ruleLayout = new QVBoxLayout(rulesPage);
-    auto *ruleHint = new QLabel(
-        "区域与模块一一对应。暂停监控仅暂停业务报警，不停止原始采集。修改规则须先结束任务、断开采集；未恢复报警的区域规则锁定。失效时间应大于实际轮询周期。");
-    ruleHint->setWordWrap(true);
-    ruleLayout->addWidget(ruleHint);
-    m_rules = table({"模块", "区域名称", "监控", "温度下限", "温度上限", "湿度下限", "湿度上限",
-                     "温度回差", "湿度回差", "持续超限秒", "恢复持续秒", "数据失效秒"});
-    m_rules->setRowCount(4);
-    ruleLayout->addWidget(m_rules);
+    Ui::MonitorDialog ui;
+    ui.setupUi(this);
+    m_alarms = ui.businessAlarmTable;
+    m_tasks = ui.businessTaskTable;
+    m_name = ui.taskName;
+    m_hint = ui.monitorHint;
+    m_save = ui.saveRulesButton;
+    m_start = ui.startTaskButton;
+    m_finish = ui.finishTaskButton;
+    m_alarmPrevious = ui.alarmPreviousPage;
+    m_alarmNext = ui.alarmNextPage;
+    m_taskPrevious = ui.taskPreviousPage;
+    m_taskNext = ui.taskNextPage;
+    m_alarmPageLabel = ui.alarmPageLabel;
+    m_taskPageLabel = ui.taskPageLabel;
+    m_alarmFilter = ui.alarmRecordFilter;
+    m_ruleNames[0] = ui.ruleName1;
+    m_ruleMonitored[0] = ui.ruleMonitored1;
+    m_participants[0] = ui.participant1;
+    m_ruleValues[0][0] = ui.ruleValue1_0;
+    m_ruleValues[0][1] = ui.ruleValue1_1;
+    m_ruleValues[0][2] = ui.ruleValue1_2;
+    m_ruleValues[0][3] = ui.ruleValue1_3;
+    m_ruleValues[0][4] = ui.ruleValue1_4;
+    m_ruleValues[0][5] = ui.ruleValue1_5;
+    m_ruleSeconds[0][0] = ui.ruleSeconds1_0;
+    m_ruleSeconds[0][1] = ui.ruleSeconds1_1;
+    m_ruleSeconds[0][2] = ui.ruleSeconds1_2;
+    m_ruleNames[1] = ui.ruleName2;
+    m_ruleMonitored[1] = ui.ruleMonitored2;
+    m_participants[1] = ui.participant2;
+    m_ruleValues[1][0] = ui.ruleValue2_0;
+    m_ruleValues[1][1] = ui.ruleValue2_1;
+    m_ruleValues[1][2] = ui.ruleValue2_2;
+    m_ruleValues[1][3] = ui.ruleValue2_3;
+    m_ruleValues[1][4] = ui.ruleValue2_4;
+    m_ruleValues[1][5] = ui.ruleValue2_5;
+    m_ruleSeconds[1][0] = ui.ruleSeconds2_0;
+    m_ruleSeconds[1][1] = ui.ruleSeconds2_1;
+    m_ruleSeconds[1][2] = ui.ruleSeconds2_2;
+    m_ruleNames[2] = ui.ruleName3;
+    m_ruleMonitored[2] = ui.ruleMonitored3;
+    m_participants[2] = ui.participant3;
+    m_ruleValues[2][0] = ui.ruleValue3_0;
+    m_ruleValues[2][1] = ui.ruleValue3_1;
+    m_ruleValues[2][2] = ui.ruleValue3_2;
+    m_ruleValues[2][3] = ui.ruleValue3_3;
+    m_ruleValues[2][4] = ui.ruleValue3_4;
+    m_ruleValues[2][5] = ui.ruleValue3_5;
+    m_ruleSeconds[2][0] = ui.ruleSeconds3_0;
+    m_ruleSeconds[2][1] = ui.ruleSeconds3_1;
+    m_ruleSeconds[2][2] = ui.ruleSeconds3_2;
+    m_ruleNames[3] = ui.ruleName4;
+    m_ruleMonitored[3] = ui.ruleMonitored4;
+    m_participants[3] = ui.participant4;
+    m_ruleValues[3][0] = ui.ruleValue4_0;
+    m_ruleValues[3][1] = ui.ruleValue4_1;
+    m_ruleValues[3][2] = ui.ruleValue4_2;
+    m_ruleValues[3][3] = ui.ruleValue4_3;
+    m_ruleValues[3][4] = ui.ruleValue4_4;
+    m_ruleValues[3][5] = ui.ruleValue4_5;
+    m_ruleSeconds[3][0] = ui.ruleSeconds4_0;
+    m_ruleSeconds[3][1] = ui.ruleSeconds4_1;
+    m_ruleSeconds[3][2] = ui.ruleSeconds4_2;
     for (int i = 0; i < 4; ++i) {
-        m_rules->setItem(i, 0, new QTableWidgetItem(QString::number(i + 1)));
-        auto *name = new QLineEdit;
-        name->setMaxLength(64);
-        m_rules->setCellWidget(i, 1, name);
-        m_rules->setCellWidget(i, 2, new QCheckBox);
-        for (int c = 3; c <= 8; ++c) {
-            auto *v = new QDoubleSpinBox;
-            v->setDecimals(1);
-            v->setRange(c <= 4 ? -100 : 0, c <= 4 ? 200 : 100);
-            m_rules->setCellWidget(i, c, v);
-        }
-        for (int c = 9; c <= 11; ++c) {
-            auto *v = new QSpinBox;
-            v->setRange(c == 11 ? 1 : 0, c == 11 ? 600 : 3600);
-            m_rules->setCellWidget(i, c, v);
-        }
+        m_participants[i]->setEnabled(enabled.contains(i));
+        m_participants[i]->setChecked(enabled.contains(i));
     }
-    m_save = new QPushButton("保存区域规则");
-    ruleLayout->addWidget(m_save);
+    for (auto *table : {m_alarms, m_tasks})
+        table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+
     connect(m_save, &QPushButton::clicked, this, [this] {
         QVariantList rules;
         for (int i = 0; i < 4; ++i) {
             ZoneRule r;
-            r.name = qobject_cast<QLineEdit *>(m_rules->cellWidget(i, 1))->text().trimmed();
-            r.monitored = qobject_cast<QCheckBox *>(m_rules->cellWidget(i, 2))->isChecked();
+            r.name = m_ruleNames[i]->text().trimmed();
+            r.monitored = m_ruleMonitored[i]->isChecked();
             double *values[] = {&r.tempMin, &r.tempMax,        &r.humMin,
                                 &r.humMax,  &r.tempHysteresis, &r.humHysteresis};
             for (int c = 3; c <= 8; ++c)
-                *values[c - 3] = qobject_cast<QDoubleSpinBox *>(m_rules->cellWidget(i, c))->value();
-            r.holdMs = qobject_cast<QSpinBox *>(m_rules->cellWidget(i, 9))->value() * 1000;
-            r.recoveryMs = qobject_cast<QSpinBox *>(m_rules->cellWidget(i, 10))->value() * 1000;
-            r.staleMs = qobject_cast<QSpinBox *>(m_rules->cellWidget(i, 11))->value() * 1000;
+                *values[c - 3] = m_ruleValues[i][c - 3]->value();
+            r.holdMs = m_ruleSeconds[i][0]->value() * 1000;
+            r.recoveryMs = m_ruleSeconds[i][1]->value() * 1000;
+            r.staleMs = m_ruleSeconds[i][2]->value() * 1000;
             if (!r.valid()) {
                 QMessageBox::warning(this, "规则无效",
                                      "检查名称、上下限和回差：回差必须小于阈值区间的一半。");
@@ -110,65 +137,37 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
         }
         m_controller->configure(rules);
     });
-    tabs->addTab(rulesPage, "区域规则");
-    auto *alarmPage = new QWidget;
-    auto *alarmLayout = new QVBoxLayout(alarmPage);
-    auto *alarmHint = new QLabel(
-        "未恢复报警固定置顶，时间条件仅筛选历史；每页最多100条，确认与恢复相互独立。旧版记录统一到“旧版归档”，只读保留原始信息，未知恢复状态和数据来源不参与当前报警判断。");
-    alarmHint->setWordWrap(true);
-    alarmLayout->addWidget(alarmHint);
-    auto *alarmNavigation = new QHBoxLayout;
-    m_alarmFilter = new QComboBox;
-    m_alarmFilter->setObjectName("alarmRecordFilter");
-    m_alarmFilter->addItems({"业务报警", "未恢复报警", "待确认报警", "已完成报警", "旧版归档"});
-    auto *alarmFirst = new QPushButton("首页 / 最新");
-    alarmFirst->setObjectName("alarmFirstPage");
-    m_alarmPrevious = new QPushButton("上一页");
-    m_alarmPrevious->setObjectName("alarmPreviousPage");
-    m_alarmNext = new QPushButton("下一页");
-    m_alarmNext->setObjectName("alarmNextPage");
-    m_alarmPageLabel = new QLabel;
-    m_alarmPageLabel->setObjectName("alarmPageLabel");
-    alarmNavigation->addWidget(m_alarmFilter);
-    alarmNavigation->addWidget(alarmFirst);
-    alarmNavigation->addWidget(m_alarmPrevious);
-    alarmNavigation->addWidget(m_alarmNext);
-    alarmNavigation->addWidget(m_alarmPageLabel);
-    alarmNavigation->addStretch();
-    alarmLayout->addLayout(alarmNavigation);
-    auto *alarmSearch = new QHBoxLayout;
-    auto *zoneFilter = new QComboBox;
-    zoneFilter->setObjectName("alarmZoneFilter");
-    zoneFilter->addItem("全部区域 / 模块", -1);
-    for (int i = 0; i < 4; ++i)
-        zoneFilter->addItem(QString("区域 / 模块%1").arg(i + 1), i);
-    auto *useTime = new QCheckBox("筛选历史时间（本地）");
-    useTime->setObjectName("alarmUseTimeFilter");
-    auto *from = new QDateTimeEdit(QDateTime::currentDateTime().addDays(-7));
-    auto *to = new QDateTimeEdit(QDateTime::currentDateTime());
-    from->setObjectName("alarmTimeFrom");
-    to->setObjectName("alarmTimeTo");
-    for (auto *edit : {from, to}) {
-        edit->setCalendarPopup(true);
-        edit->setDisplayFormat("yyyy-MM-dd HH:mm:ss.zzz");
-        edit->setEnabled(false);
+    auto *alarmFirst = ui.alarmFirstPage;
+    auto *zoneFilter = ui.alarmZoneFilter;
+    auto *useTime = ui.alarmUseTimeFilter;
+    auto *from = ui.alarmTimeFrom;
+    auto *to = ui.alarmTimeTo;
+    auto *search = ui.searchAlarmHistory;
+    for (int i = 0; i < zoneFilter->count(); ++i)
+        zoneFilter->setItemData(i, i - 1);
+    from->setDateTime(QDateTime::currentDateTime().addDays(-7));
+    to->setDateTime(QDateTime::currentDateTime());
+    for (auto *edit : {from, to})
         connect(useTime, &QCheckBox::toggled, edit, &QDateTimeEdit::setEnabled);
-    }
-    auto *search = new QPushButton("查询报警");
-    search->setObjectName("searchAlarmHistory");
-    alarmSearch->addWidget(zoneFilter);
-    alarmSearch->addWidget(useTime);
-    alarmSearch->addWidget(from);
-    alarmSearch->addWidget(new QLabel("至"));
-    alarmSearch->addWidget(to);
-    alarmSearch->addWidget(search);
-    alarmLayout->addLayout(alarmSearch);
     connect(search, &QPushButton::clicked, this, [this, zoneFilter, useTime, from, to] {
         const int zone = zoneFilter->currentData().toInt();
         const auto start = useTime->isChecked() ? from->dateTime().toString(Qt::ISODateWithMs) : QString();
         const auto end = useTime->isChecked() ? to->dateTime().toString(Qt::ISODateWithMs) : QString();
         m_controller->filterAlarmHistory(zone, start, end);
     });
+    // 只在重建窗口时恢复已应用的条件，后续后台刷新不覆盖正在编辑的输入。
+    connect(m_controller, &MonitorController::viewReady, this,
+            [zoneFilter, useTime, from, to](const QVariantMap &view) {
+        const auto page = view["alarmPage"].toMap();
+        zoneFilter->setCurrentIndex(zoneFilter->findData(page.value("zone", -1)));
+        const auto start = QDateTime::fromString(page["from"].toString(), Qt::ISODateWithMs);
+        const auto end = QDateTime::fromString(page["to"].toString(), Qt::ISODateWithMs);
+        useTime->setChecked(start.isValid() && end.isValid());
+        if (useTime->isChecked()) {
+            from->setDateTime(start.toLocalTime());
+            to->setDateTime(end.toLocalTime());
+        }
+    }, Qt::SingleShotConnection);
     connect(m_alarmFilter, &QComboBox::currentIndexChanged, this, [this](int filter) {
         m_controller->browseAlarms(0, filter);
     });
@@ -178,12 +177,7 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             m_controller->browseAlarms(direction);
         });
     }
-    m_alarms = table({"ID", "区域", "类型", "方向", "发生值", "发生UTC", "确认UTC", "恢复UTC",
-                      "操作人", "备注", "数据源", "从机地址", "下限", "上限", "旧版ID / 原时间"});
-    m_alarms->setObjectName("businessAlarmTable");
-    alarmLayout->addWidget(m_alarms);
-    auto *ack = new QPushButton("确认选中报警并填写处理备注");
-    alarmLayout->addWidget(ack);
+    auto *ack = ui.acknowledgeAlarmButton;
     connect(ack, &QPushButton::clicked, this, [this] {
         int row = m_alarms->currentRow();
         if (row < 0)
@@ -193,64 +187,23 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             return;
         }
         const auto id = m_alarms->item(row, 0)->text().toLongLong();
-        bool ok = false;
-        auto person = QInputDialog::getText(this, "报警确认", "操作人（非登录认证）：",
-                                            QLineEdit::Normal, {}, &ok);
-        if (!ok)
+        QDialog dialog(this);
+        Ui::AlarmAcknowledgementDialog form;
+        form.setupUi(&dialog);
+        form.buttonBox->button(QDialogButtonBox::Ok)->setText("确认");
+        form.buttonBox->button(QDialogButtonBox::Cancel)->setText("取消");
+        if (dialog.exec() != QDialog::Accepted)
             return;
-        auto note = QInputDialog::getMultiLineText(this, "报警确认", "处理备注：", {}, &ok);
-        if (!ok)
-            return;
-        m_controller->acknowledge(id, person, note);
+        m_controller->acknowledge(id, form.operatorName->text(), form.handlingNote->toPlainText());
     });
-    tabs->addTab(alarmPage, "报警处置");
-    auto *taskPage = new QWidget;
-    auto *taskLayout = new QVBoxLayout(taskPage);
-    auto *controls = new QHBoxLayout;
-    m_name = new QLineEdit;
-    m_name->setMaxLength(100);
-    m_name->setPlaceholderText("监测任务名称");
-    controls->addWidget(m_name);
-    for (int i = 0; i < 4; ++i) {
-        m_participants[i] = new QCheckBox(QString("模块%1").arg(i + 1));
-        m_participants[i]->setEnabled(enabled.contains(i));
-        m_participants[i]->setChecked(enabled.contains(i));
-        controls->addWidget(m_participants[i]);
-    }
-    m_start = new QPushButton("开始任务");
-    m_finish = new QPushButton("结束任务");
-    controls->addWidget(m_start);
-    controls->addWidget(m_finish);
-    taskLayout->addLayout(controls);
-    taskLayout->addWidget(new QLabel(
-        "任务期间锁定配置；掉线后任务继续，缺失时段不视为正常。导出前先结束任务。采样覆盖按配置间隔分时间槽统计。"));
-    auto *taskNavigation = new QHBoxLayout;
-    auto *taskFirst = new QPushButton("首页 / 最新");
-    taskFirst->setObjectName("taskFirstPage");
-    m_taskPrevious = new QPushButton("上一页");
-    m_taskPrevious->setObjectName("taskPreviousPage");
-    m_taskNext = new QPushButton("下一页");
-    m_taskNext->setObjectName("taskNextPage");
-    m_taskPageLabel = new QLabel;
-    m_taskPageLabel->setObjectName("taskPageLabel");
-    taskNavigation->addWidget(taskFirst);
-    taskNavigation->addWidget(m_taskPrevious);
-    taskNavigation->addWidget(m_taskNext);
-    taskNavigation->addWidget(m_taskPageLabel);
-    taskNavigation->addStretch();
-    taskLayout->addLayout(taskNavigation);
+    auto *taskFirst = ui.taskFirstPage;
     for (auto *button : {taskFirst, m_taskPrevious, m_taskNext}) {
         const int direction = button == taskFirst ? 0 : button == m_taskPrevious ? -1 : 1;
         connect(button, &QPushButton::clicked, this, [this, direction] {
             m_controller->browseTasks(direction);
         });
     }
-    m_tasks = table({"ID", "名称", "开始UTC", "结束UTC", "状态", "数据源", "间隔ms", "持续ms"});
-    m_tasks->setObjectName("businessTaskTable");
-    taskLayout->addWidget(m_tasks);
-    auto *exportButton = new QPushButton("导出选中任务CSV报告");
-    exportButton->setObjectName("exportTaskReport");
-    taskLayout->addWidget(exportButton);
+    auto *exportButton = ui.exportTaskReport;
     connect(m_start, &QPushButton::clicked, this, [this] {
         QList<int> zones;
         for (int i = 0; i < 4; ++i)
@@ -282,13 +235,7 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             QMessageBox::information(this, "导出完成",
                                      "任务报告已保存。超限时长为估算，缺失数据未计为正常。");
     });
-    tabs->addTab(taskPage, "任务与报告");
-    m_hint = new QLabel("正在加载…");
-    m_hint->setWordWrap(true);
-    root->addWidget(m_hint);
-    m_hint->setTextFormat(Qt::PlainText);
-    auto *reload = new QPushButton("刷新报警 / 任务");
-    root->addWidget(reload);
+    auto *reload = ui.reloadRecordsButton;
     connect(reload, &QPushButton::clicked, this, &MonitorDialog::refresh);
     connect(m_controller, &MonitorController::viewReady, this, &MonitorDialog::updateView);
     connect(m_controller, &MonitorController::logMessage, this,
@@ -298,10 +245,12 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             });
     refresh();
 }
+// 重新拉一次数据
 void MonitorDialog::refresh()
 {
     m_controller->reloadRecords();
 }
+// 刷新规则、报警和任务
 void MonitorDialog::updateView(const QVariantMap &v)
 {
     const bool active = v["taskActive"].toBool();
@@ -312,15 +261,15 @@ void MonitorDialog::updateView(const QVariantMap &v)
         auto rules = v["rules"].toList();
         for (int i = 0; i < qMin(4, int(rules.size())); ++i) {
             auto r = ZoneRuleCodec::decode(rules[i].toMap());
-            qobject_cast<QLineEdit *>(m_rules->cellWidget(i, 1))->setText(r.name);
-            qobject_cast<QCheckBox *>(m_rules->cellWidget(i, 2))->setChecked(r.monitored);
+            m_ruleNames[i]->setText(r.name);
+            m_ruleMonitored[i]->setChecked(r.monitored);
             double values[] = {r.tempMin, r.tempMax,        r.humMin,
                                r.humMax,  r.tempHysteresis, r.humHysteresis};
             for (int c = 3; c <= 8; ++c)
-                qobject_cast<QDoubleSpinBox *>(m_rules->cellWidget(i, c))->setValue(values[c - 3]);
+                m_ruleValues[i][c - 3]->setValue(values[c - 3]);
             int seconds[] = {r.holdMs / 1000, r.recoveryMs / 1000, r.staleMs / 1000};
             for (int c = 9; c <= 11; ++c)
-                qobject_cast<QSpinBox *>(m_rules->cellWidget(i, c))->setValue(seconds[c - 9]);
+                m_ruleSeconds[i][c - 9]->setValue(seconds[c - 9]);
         }
         m_loaded = true;
     }
@@ -364,6 +313,10 @@ void MonitorDialog::updateView(const QVariantMap &v)
                                 .arg(alarmPage.value("number", 1).toInt())
                                 .arg(alarmPage["pinned"].toInt())
                                 .arg(alarms.size() - alarmPage["pinned"].toInt()));
+    if (!v.value("alarmsOk", true).toBool()) {
+        m_alarmPageLabel->setText("报警查询失败，请刷新重试");
+        m_alarmNext->setEnabled(false);
+    }
     const auto selectedTask = selectedId(m_tasks);
     m_tasks->setRowCount(0);
     for (const auto &item : v["tasks"].toList()) {
@@ -385,5 +338,9 @@ void MonitorDialog::updateView(const QVariantMap &v)
     m_taskPageLabel->setText(QString("第%1页 · %2条任务（每页最多100条）")
                                .arg(taskPage.value("number", 1).toInt())
                                .arg(m_tasks->rowCount()));
+    if (!v.value("tasksOk", true).toBool()) {
+        m_taskPageLabel->setText("任务查询失败，请刷新重试");
+        m_taskNext->setEnabled(false);
+    }
     m_hint->setText(active ? "当前有运行中的监测任务" : "业务数据已刷新");
 }

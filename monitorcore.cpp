@@ -2,6 +2,7 @@
 #include <cmath>
 #include <algorithm>
 
+// 检查阈值、回差和时间参数
 bool ZoneRule::valid() const
 {
     return !name.trimmed().isEmpty() && name.size() <= 64 && std::isfinite(tempMin) &&
@@ -13,6 +14,7 @@ bool ZoneRule::valid() const
            recoveryMs >= 0 && recoveryMs <= 3600000 && staleMs >= 1000 && staleMs <= 600000;
 }
 
+// 数据断了，停计时但不清报警
 void ZoneMonitor::invalidate()
 {
     validData = false;
@@ -21,12 +23,14 @@ void ZoneMonitor::invalidate()
         c.pendingDirection = 0;
     }
 }
+// 检查数据是否过期
 void ZoneMonitor::tick(qint64 now)
 {
     if (lastSample < 0 || now - lastSample > rule.staleMs)
         invalidate();
 }
 
+// 喂一条样本，返回状态变化
 QVector<AlarmTransition> ZoneMonitor::sample(qint64 now, double t, double h)
 {
     QVector<AlarmTransition> changes;
@@ -62,8 +66,6 @@ QVector<AlarmTransition> ZoneMonitor::sample(qint64 now, double t, double h)
                 changes.append({AlarmTransition::Raised, i, direction, values[i]});
             }
         } else {
-            // Both sides of the normal band must be satisfied, even after a sudden opposite
-            // excursion.
             const bool normal =
                 values[i] >= minimum[i] + hysteresis[i] && values[i] <= maximum[i] - hysteresis[i];
             if (!normal) {
@@ -81,6 +83,7 @@ QVector<AlarmTransition> ZoneMonitor::sample(qint64 now, double t, double h)
     return changes;
 }
 
+// 返回正常、报警或失效文字
 QString ZoneMonitor::status() const
 {
     if (!rule.monitored)
@@ -96,6 +99,7 @@ QString ZoneMonitor::status() const
     return QStringLiteral("正常");
 }
 
+// 结算上一条到现在的超限时间
 void TaskStats::accrue(qint64 now, int staleMs)
 {
     if (lastTime < 0)
@@ -105,8 +109,9 @@ void TaskStats::accrue(qint64 now, int staleMs)
         tempExceededMs += duration;
     if (previousHumExceeded)
         humExceededMs += duration;
-    lastTime = -1; // The next observation must explicitly start a new hold interval.
+    lastTime = -1;
 }
+// 记一条任务样本
 void TaskStats::observe(qint64 offset, int interval, const ZoneRule &r, double t, double h)
 {
     accrue(offset, r.staleMs);
@@ -128,10 +133,12 @@ void TaskStats::observe(qint64 offset, int interval, const ZoneRule &r, double t
     previousTempExceeded = t < r.tempMin || t > r.tempMax;
     previousHumExceeded = h < r.humMin || h > r.humMax;
 }
+// 数据断了，先结算再停表
 void TaskStats::invalidate(qint64 now, int staleMs)
 {
     accrue(now, staleMs);
 }
+// 算理论时间槽数
 qint64 TaskStats::expected(qint64 duration, int interval) const
 {
     return qMax(occupiedSlots,

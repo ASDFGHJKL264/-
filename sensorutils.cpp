@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 
+// 算 Modbus CRC16
 quint16 SensorUtils::modbusCrc16(const QByteArray &data)
 {
     quint16 crc = 0xFFFF;
@@ -13,11 +14,13 @@ quint16 SensorUtils::modbusCrc16(const QByteArray &data)
     return crc;
 }
 
+// 原始值转摄氏度
 double SensorUtils::parseTemperature(quint16 rawValue)
 {
     return rawValue >= 10000 ? -(rawValue - 10000) * 0.1 : rawValue * 0.1;
 }
 
+// 判断是否超出上下限
 bool SensorUtils::isOutsideThreshold(double value, double minimum, double maximum)
 {
     return value < minimum || value > maximum;

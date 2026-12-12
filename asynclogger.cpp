@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QTextStream>
 
+// 起后台线程写日志
 AsyncLogger::AsyncLogger(const QString &directory, QObject *parent)
     : QObject(parent), m_worker(new QObject), m_directory(directory)
 {
@@ -11,11 +12,13 @@ AsyncLogger::AsyncLogger(const QString &directory, QObject *parent)
     connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     m_thread.start();
 }
+// 等已收下的日志写完再退出
 AsyncLogger::~AsyncLogger()
 {
     QMetaObject::invokeMethod(m_worker, [] { QThread::currentThread()->quit(); });
     m_thread.wait();
 }
+// 投递一行，队列满就丢弃
 void AsyncLogger::append(const QString &line)
 {
     if (m_pending >= 256) { ++m_dropped; return; }

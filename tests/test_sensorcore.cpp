@@ -131,8 +131,6 @@ void SensorCoreTest::configAtomicFailureAndUnknownKeys()
     candidate.sensors[0].name = "原子提交新名称";
 #ifdef Q_OS_WIN
     {
-        // Deny replacement of the live file, but allow readers. This forces
-        // the final atomic commit to fail even with elevated test privileges.
         const HANDLE locked = CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), GENERIC_READ,
                                            FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                            FILE_ATTRIBUTE_NORMAL, nullptr);

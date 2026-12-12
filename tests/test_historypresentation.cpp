@@ -1,4 +1,6 @@
 #include "historydialog.h"
+#include "monitorservice.h"
+#include "zonerulecodec.h"
 
 #include <QComboBox>
 #include <QDateTime>
@@ -60,7 +62,6 @@ bool seedDatabase(const QString &path, const QList<Reading> &readings)
 
 QDateTime sampleBase()
 {
-    // Milliseconds are deliberate: two samples in one second must remain distinguishable.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     return QDateTime::fromMSecsSinceEpoch((now / 1000) * 1000 - 900000 + 123);
 }
@@ -87,6 +88,51 @@ class HistoryPresentationTests : public QObject
 {
     Q_OBJECT
 private slots:
+    void sourceMigrationAndFiltering()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto path = dir.filePath("sources.db");
+        const auto base = sampleBase();
+        QVERIFY(seedDatabase(path, {{base}}));
+        QVariantList rules;
+        for (int i = 0; i < 4; ++i) {
+            ZoneRule rule;
+            rule.name = QString("zone-%1").arg(i);
+            rule.monitored = false;
+            rules.append(ZoneRuleCodec::encode(rule));
+        }
+        MonitorService service;
+        QSignalSpy states(&service, &MonitorService::statusReady);
+        service.initialize(path, rules);
+        for (bool sim : {false, true}) {
+            service.session(true, sim);
+            service.sample(0, "test", 1, 25, 50, MonitorService::monotonicMs(),
+                           base.addSecs(sim ? 2 : 1).toString(Qt::ISODateWithMs));
+            QVERIFY(states.last()[3].toBool());
+            service.lost(0);
+            QCOMPARE(states.last()[2].toString(), QString("暂停监控"));
+            QVERIFY(!states.last()[3].toBool());
+            service.session(false, sim);
+        }
+        service.shutdown();
+        HistoryDialog dialog(path);
+        auto *table = dialog.findChild<QTableWidget *>("historyTable");
+        auto *source = dialog.findChild<QComboBox *>("sourceCombo");
+        auto *query = queryButton(dialog);
+        QVERIFY(table && source && query);
+        QTRY_VERIFY(query->isEnabled());
+        QCOMPARE(table->rowCount(), 3);
+        QCOMPARE(table->item(0, 5)->text(), QString("来源未知"));
+        for (int i = 1; i <= 3; ++i) {
+            source->setCurrentIndex(i);
+            query->click();
+            QTRY_VERIFY(query->isEnabled());
+            QCOMPARE(table->rowCount(), 1);
+            QCOMPARE(table->item(0, 5)->text(), source->currentText());
+        }
+    }
+
     void initTestCase()
     {
 #ifdef Q_OS_WIN
@@ -117,7 +163,6 @@ private slots:
         QTRY_VERIFY(query->isEnabled());
         QCOMPARE(table->rowCount(), 6);
 
-        // The table still contains only real samples; NaNs exist solely in the line data.
         QCOMPARE(table->item(0, 0)->text(), base.toString("yyyy-MM-dd HH:mm:ss.zzz"));
         QVERIFY(table->item(0, 0)->text() != table->item(1, 0)->text());
         QCOMPARE(table->item(0, 3)->text(), QString("20.58"));
@@ -145,7 +190,6 @@ private slots:
         QVERIFY(breakPoint->key > base.addMSecs(1000).toMSecsSinceEpoch() / 1000.0);
         QVERIFY(breakPoint->key < base.addMSecs(600000).toMSecsSinceEpoch() / 1000.0);
 
-        // Only module 1 has data, although the combo is set to all modules.
         QCOMPARE(plot->legend->itemCount(), 2);
         QVERIFY(plot->legend->itemWithPlottable(plot->graph(0)));
         QVERIFY(plot->legend->itemWithPlottable(plot->graph(1)));
@@ -168,9 +212,9 @@ private slots:
         }
         QVERIFY(dialog.grab().save("history-presentation-fixed.png"));
 
-        auto *sensor = dialog.findChild<QComboBox *>();
+        auto *sensor = dialog.findChild<QComboBox *>("sensorCombo");
         QVERIFY(sensor);
-        sensor->setCurrentIndex(sensor->findData(1)); // Module 2 has no samples.
+        sensor->setCurrentIndex(sensor->findData(1));
         QTest::mouseClick(query, Qt::LeftButton);
         QTRY_VERIFY(query->isEnabled());
         QCOMPARE(table->rowCount(), 0);
@@ -284,7 +328,6 @@ private slots:
         const auto base = sampleBase().toMSecsSinceEpoch() / 1000.0;
         plot->xAxis->setRange(base, base + seconds);
 
-        // Recheck after growing and shrinking the window: resize must recompute label spacing.
         for (int width : {windowWidth, windowWidth + 500, windowWidth}) {
             dialog.resize(width, 650);
             QApplication::processEvents();
