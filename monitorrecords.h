@@ -35,6 +35,7 @@ class MonitorRecords final
         bool hasMore = false;
     };
     static constexpr int RecordPageSize = 100;
+    std::optional<QVariantList> readPage(RecordPage &page, QString sql, QVariantList args);
     static void movePage(RecordPage &page, int direction);
     static QVariantMap pageInfo(const RecordPage &page);
 

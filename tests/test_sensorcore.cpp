@@ -1,4 +1,5 @@
 #include "sensorutils.h"
+#include "monitorcore.h"
 #include "serialportpolicy.h"
 #include "appconfig.h"
 #include <limits>
@@ -18,7 +19,7 @@ class SensorCoreTest final : public QObject
     Q_OBJECT
 
 private slots:
-    void crc16();
+    void configValidation();
     void serialPortSelection();
     void serialPortPersistence();
     void temperatureParsing_data();
@@ -53,13 +54,18 @@ void SensorCoreTest::serialPortPersistence()
     QCOMPARE(savedPort({"COM3"}, "COM3", "COM5", false), QString("COM3"));
 }
 
-void SensorCoreTest::crc16()
+void SensorCoreTest::configValidation()
 {
-    const QByteArray request = QByteArray::fromHex("010300000002");
-    QCOMPARE(SensorUtils::modbusCrc16(request), quint16(0x0BC4));
-    const quint16 crc = SensorUtils::modbusCrc16(request);
-    QCOMPARE(quint8(crc & 0xFF), quint8(0xC4));
-    QCOMPARE(quint8(crc >> 8), quint8(0x0B));
+    AppConfig config;
+    auto &first = config.sensors[0];
+    first.enabled = true;
+    QString error;
+    first.humidityRegister = 124;
+    QVERIFY(ConfigStore::validate(config, &error));
+    first.humidityRegister = 125;
+    QVERIFY(!ConfigStore::validate(config, &error));
+    first.enabled = false;
+    QVERIFY(!ConfigStore::validate(config, &error));
 }
 
 void SensorCoreTest::temperatureParsing_data()
@@ -86,12 +92,14 @@ void SensorCoreTest::configReadWrite()
     const QString path = directory.filePath("config.ini");
     auto config = ConfigStore::load(path);
     config.port = "COM8"; config.baud = 19200;
+    config.parity = "奇校验";
     config.autoReconnect = false;
     config.sensors[1].enabled = true; config.sensors[1].slaveId = 7;
     QString error;
     QVERIFY2(ConfigStore::save(path, config, &error), qPrintable(error));
     const auto read = ConfigStore::load(path);
     QCOMPARE(read.port, QString("COM8")); QCOMPARE(read.baud, 19200);
+    QCOMPARE(read.parity, config.parity);
     QVERIFY(!read.autoReconnect);
     QVERIFY(read.sensors[1].enabled); QCOMPARE(read.sensors[1].slaveId, 7);
     config.sensors[1].slaveId = config.sensors[0].slaveId;
@@ -190,7 +198,12 @@ void SensorCoreTest::alarmThreshold()
     QFETCH(double, minimum);
     QFETCH(double, maximum);
     QFETCH(bool, alarm);
-    QCOMPARE(SensorUtils::isOutsideThreshold(value, minimum, maximum), alarm);
+    ZoneMonitor zone;
+    zone.rule.tempMin = minimum;
+    zone.rule.tempMax = maximum;
+    zone.rule.holdMs = 0;
+    zone.sample(0, value, 50);
+    QCOMPARE(zone.channels[0].active, alarm);
 }
 
 QTEST_GUILESS_MAIN(SensorCoreTest)

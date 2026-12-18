@@ -1,4 +1,5 @@
 #include "taskreport.h"
+#include "monitorcore.h"
 #include <QJsonDocument>
 
 namespace {
@@ -20,12 +21,12 @@ QString TaskReport::toCsv(const QVariantMap &t, const QVariantList &zones)
         QStringLiteral(
             "任务ID,任务名称,状态,数据源,开始UTC,结束UTC,区域,有效样本数,计划时间槽,有效时间槽,缺失时间槽,覆盖率%,最低温度,最高温度,最低湿度,最高湿度,温度超限估算秒,湿度超限估算秒,规则快照\r\n");
     const auto duration = t["elapsed_ms"].toLongLong();
-    const auto interval = qMax(1, t["interval_ms"].toInt());
+    const auto interval = t["interval_ms"].toInt();
     for (const auto &item : zones) {
         auto r = item.toMap();
         auto rule = QJsonDocument::fromJson(r["config"].toString().toUtf8()).toVariant().toMap();
         auto valid = r["slots"].toLongLong();
-        auto expected = qMax(valid, qMax<qint64>(1, (duration + interval - 1) / interval));
+        const auto expected = TaskStats::expectedSlots(duration, interval, valid);
         QStringList fields = {QString::number(id),
                               csvText(t["name"].toString()),
                               csvText(t["status"].toString()),

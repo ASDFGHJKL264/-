@@ -11,6 +11,9 @@ class MonitorController final : public QObject
     Q_OBJECT
 public:
     explicit MonitorController(MonitorService *service, QObject *parent = nullptr); // 绑定后台服务
+    void deactivate(); // 关闭时停止向服务发送命令并断开回报
+signals:
+    // 命令由 Qt 投递到服务所属线程。
     void configure(const QVariantList &rules);        // 保存区域规则
     void reloadRecords();                             // 刷新报警和任务
     void browseAlarms(int direction, int filter = -1); // 报警翻页或换筛选
@@ -20,8 +23,6 @@ public:
     void startTask(const QString &name, const QList<int> &zones, int intervalMs); // 开始任务
     void finishTask();                                // 结束任务
     void report(qint64 taskId);                       // 导出报告
-    void deactivate();                                // 断开信号，窗口关闭时用
-signals:
     void viewReady(const QVariantMap &view);          // 整页数据
     void statusReady(int zone, const QString &name, const QString &state, bool dataValid); // 单区状态
     void taskChanged(bool active, const QString &name); // 任务变化

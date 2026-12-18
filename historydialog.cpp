@@ -132,7 +132,6 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
     m_endEdit->setDateTime(QDateTime::currentDateTime());
     for (int i = 0; i < m_sensorCombo->count(); ++i)
         m_sensorCombo->setItemData(i, i - 1);
-    auto *queryButton = m_queryButton;
 
     const QColor temperatureColors[4] = {
         QColor(211, 47, 47), QColor(245, 124, 0),
@@ -172,7 +171,7 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
 
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
 
-    connect(queryButton, &QPushButton::clicked, this, [this] {
+    connect(m_queryButton, &QPushButton::clicked, this, [this] {
         m_offset = 0;
         queryData();
     });
@@ -195,12 +194,8 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
         queryData();
     });
     connect(m_query, &HistoryQuery::finished, this,
-            [this](int, const QVariantList &rows, bool more, const QString &error) {
-        m_queryButton->setEnabled(true);
-        m_startEdit->setEnabled(true);
-        m_endEdit->setEnabled(true);
-        m_sensorCombo->setEnabled(true);
-        m_sourceCombo->setEnabled(true);
+            [this](const QVariantList &rows, bool more, const QString &error) {
+        setQueryEnabled(true);
         m_previous->setEnabled(m_offset > 0);
         m_next->setEnabled(more);
         if (!error.isEmpty()) {
@@ -210,10 +205,19 @@ HistoryDialog::HistoryDialog(const QString &databasePath, QWidget *parent)
             return;
         }
         showRows(rows);
-        m_pageLabel->setText(QString("第 %1 页 · 本页 %2 条（每页最多500条）")
-            .arg(m_offset / HistoryQuery::PageSize + 1).arg(rows.size()));
+        m_pageLabel->setText(QString("第 %1 页 · 本页 %2 条（每页最多%3条）")
+            .arg(m_offset / HistoryQuery::PageSize + 1).arg(rows.size()).arg(HistoryQuery::PageSize));
     });
     queryData();
+}
+
+void HistoryDialog::setQueryEnabled(bool enabled)
+{
+    m_queryButton->setEnabled(enabled);
+    m_startEdit->setEnabled(enabled);
+    m_endEdit->setEnabled(enabled);
+    m_sensorCombo->setEnabled(enabled);
+    m_sourceCombo->setEnabled(enabled);
 }
 
 // 校验条件后发起一页查询
@@ -223,17 +227,12 @@ void HistoryDialog::queryData()
         QMessageBox::warning(this, "查询条件", "开始时间不能晚于结束时间"); return;
     }
     m_requestedSensor = m_sensorCombo->currentData().toInt();
-    if (!m_query->run(HistoryQuery::Samples,
-                     m_startEdit->dateTime().toString(Qt::ISODateWithMs),
+    if (!m_query->run(m_startEdit->dateTime().toString(Qt::ISODateWithMs),
                      m_endEdit->dateTime().toString(Qt::ISODateWithMs), m_requestedSensor, m_offset,
                      HistoryQuery::Source(m_sourceCombo->currentData().toInt()))) return;
-    m_queryButton->setEnabled(false);
+    setQueryEnabled(false);
     m_previous->setEnabled(false);
     m_next->setEnabled(false);
-    m_startEdit->setEnabled(false);
-    m_endEdit->setEnabled(false);
-    m_sensorCombo->setEnabled(false);
-    m_sourceCombo->setEnabled(false);
     m_pageLabel->setText("正在查询…");
 }
 

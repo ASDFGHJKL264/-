@@ -133,14 +133,10 @@ void TaskStats::observe(qint64 offset, int interval, const ZoneRule &r, double t
     previousTempExceeded = t < r.tempMin || t > r.tempMax;
     previousHumExceeded = h < r.humMin || h > r.humMax;
 }
-// 数据断了，先结算再停表
-void TaskStats::invalidate(qint64 now, int staleMs)
+// 末尾不足一个周期也算一槽，且计划槽数不能小于已经采到的槽数。
+qint64 TaskStats::expectedSlots(qint64 duration, int interval, qint64 occupied)
 {
-    accrue(now, staleMs);
-}
-// 算理论时间槽数
-qint64 TaskStats::expected(qint64 duration, int interval) const
-{
-    return qMax(occupiedSlots,
-                qMax<qint64>(1, (duration + qMax(1, interval) - 1) / qMax(1, interval)));
+    const int period = qMax(1, interval);
+    const auto planned = duration / period + (duration % period > 0);
+    return qMax(occupied, qMax<qint64>(1, planned));
 }

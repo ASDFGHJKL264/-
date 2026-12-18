@@ -20,11 +20,11 @@ HistoryQuery::~HistoryQuery()
     m_thread.wait();
 }
 // 在后台读一页历史
-bool HistoryQuery::run(Operation operation, const QString &from, const QString &to, int sensor, int offset, Source source)
+bool HistoryQuery::run(const QString &from, const QString &to, int sensor, int offset, Source source)
 {
-    if (m_busy || operation != Samples || sensor < -1 || sensor > 3 || offset < 0) return false;
+    if (m_busy || sensor < -1 || sensor > 3 || offset < 0) return false;
     m_busy = true;
-    QMetaObject::invokeMethod(m_worker, [this, path = m_path, operation, from, to, sensor, offset, source] {
+    QMetaObject::invokeMethod(m_worker, [this, path = m_path, from, to, sensor, offset, source] {
         QVariantList rows;
         QString error;
         bool more = false;
@@ -70,9 +70,9 @@ bool HistoryQuery::run(Operation operation, const QString &from, const QString &
             }
         }
         QSqlDatabase::removeDatabase(name);
-        QMetaObject::invokeMethod(this, [this, operation, rows, more, error] {
+        QMetaObject::invokeMethod(this, [this, rows, more, error] {
             m_busy = false;
-            emit finished(operation, rows, more, error);
+            emit finished(rows, more, error);
         });
     });
     return true;

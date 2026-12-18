@@ -37,7 +37,6 @@ class MonitorService final : public QObject
     void statusReady(int zone, const QString &name, const QString &state, bool dataValid); // 单区状态文字
     void taskChanged(bool active, const QString &name); // 任务开始或结束
     void logMessage(const QString &text, bool warning); // 业务日志
-    void sampleProcessed();                      // 一条样本处理完（归还额度）
     void sampleStored(bool saved, qint64 elapsedMs); // 存储结果和耗时
     void sessionRejected();                      // 业务层拒绝这次采集
     void reportReady(const QString &csv);        // 报告内容

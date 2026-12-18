@@ -323,14 +323,15 @@ class MonitorBusinessTest : public QObject
         s.observe(1000, 500, r, 25, 50);
         QCOMPARE(s.samples, 3);
         QCOMPARE(s.occupiedSlots, 2);
-        QCOMPARE(s.expected(2000, 500), 4);
+        QCOMPARE(TaskStats::expectedSlots(2000, 500, s.occupiedSlots), 4);
         QCOMPARE(s.tempExceededMs, 1000);
-        s.invalidate(1100, 1000);
+        s.accrue(1100, 1000);
         s.observe(5000, 500, r, 25, 50);
         QCOMPARE(s.tempExceededMs, 1000);
-        TaskStats empty;
-        QCOMPARE(empty.expected(1000, 500), 2);
-        QCOMPARE(empty.samples, 0);
+        QCOMPARE(TaskStats::expectedSlots(1000, 500, 0), 2);
+        QCOMPARE(TaskStats::expectedSlots(1001, 500, 0), 3);
+        QCOMPARE(TaskStats::expectedSlots(500, 500, 2), 2);
+        QCOMPARE(TaskStats::expectedSlots(0, 500, 0), 1);
     }
     void persistenceAndLifecycle()
     {

@@ -46,6 +46,5 @@ struct TaskStats {
     double tempMin = 0, tempMax = 0, humMin = 0, humMax = 0; // 任务期间的极值
     void accrue(qint64 now, int staleMs);   // 结算上一条到现在的超限时间
     void observe(qint64 offsetMs, int intervalMs, const ZoneRule &rule, double t, double h); // 记一条任务样本
-    void invalidate(qint64 now, int staleMs); // 数据断了，先结算再停表
-    qint64 expected(qint64 durationMs, int intervalMs) const; // 这段时间理论上有多少槽
+    static qint64 expectedSlots(qint64 durationMs, int intervalMs, qint64 occupied);
 };

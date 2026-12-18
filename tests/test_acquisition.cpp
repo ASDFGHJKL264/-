@@ -498,14 +498,14 @@ private slots:
         QSqlDatabase::removeDatabase("seed-reader");
         HistoryQuery query(path);
         QSignalSpy finished(&query, &HistoryQuery::finished);
-        QVERIFY(query.run(HistoryQuery::Samples, "2026", "2027"));
-        QVERIFY(!query.run(HistoryQuery::Samples, "2026", "2027"));
+        QVERIFY(query.run("2026", "2027"));
+        QVERIFY(!query.run("2026", "2027"));
         QTRY_COMPARE(finished.size(), 1);
-        QVERIFY(finished[0][3].toString().isEmpty());
-        QCOMPARE(finished[0][1].toList().size(), 500); QVERIFY(finished[0][2].toBool());
-        QVERIFY(query.run(HistoryQuery::Samples, "2026", "2027", -1, 500));
+        QVERIFY(finished[0][2].toString().isEmpty());
+        QCOMPARE(finished[0][0].toList().size(), 500); QVERIFY(finished[0][1].toBool());
+        QVERIFY(query.run("2026", "2027", -1, 500));
         QTRY_COMPARE(finished.size(), 2);
-        QCOMPARE(finished[1][1].toList().size(), 1); QVERIFY(!finished[1][2].toBool());
+        QCOMPARE(finished[1][0].toList().size(), 1); QVERIFY(!finished[1][1].toBool());
         {
             AsyncLogger logger(dir.filePath("logs"));
             for (int i = 0; i < 1000; ++i) logger.append(QString::number(i));

@@ -36,7 +36,7 @@ void MonitorTasks::observe(int zone, qint64 monotonic, const ZoneRule &rule,
                            double temperature, double humidity)
 {
     if (active() && contains(zone) && monotonic >= m_started)
-        m_stats[zone].observe(qMax<qint64>(0, monotonic - m_started), m_interval,
+        m_stats[zone].observe(monotonic - m_started, m_interval,
                               rule, temperature, humidity);
 }
 
@@ -44,7 +44,7 @@ void MonitorTasks::observe(int zone, qint64 monotonic, const ZoneRule &rule,
 void MonitorTasks::lost(int zone, qint64 now, int staleMs)
 {
     if (active() && contains(zone))
-        m_stats[zone].invalidate(now - m_started, staleMs);
+        m_stats[zone].accrue(now - m_started, staleMs);
 }
 
 // 统计写回任务表。事务由调用者拥有，保证样本、报警和统计共同提交。

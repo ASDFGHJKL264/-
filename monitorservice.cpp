@@ -189,12 +189,14 @@ void MonitorService::session(bool active, bool simulator)
         }
     }
     m_acquiring = active;
-    if (active)
+    if (active) {
         m_simulator = simulator;
-    if (!active)
+        tick();
+    } else {
+        // lost 已经逐区通知界面，停止时无需再发一轮相同状态。
         for (int i = 0; i < 4; ++i)
             lost(i);
-    tick();
+    }
     refresh();
 }
 // 这一路数据失效
@@ -216,7 +218,6 @@ void MonitorService::sample(int zone, const QString &name, int slave, double t, 
     elapsed.start();
     bool saved = false;
     const auto completion = qScopeGuard([&] {
-        emit sampleProcessed();
         emit sampleStored(saved, elapsed.elapsed());
     });
     if (!m_ready || zone < 0 || zone >= 4)

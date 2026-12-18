@@ -12,7 +12,6 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QDoubleSpinBox>
-#include <QTabWidget>
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QSaveFile>
@@ -60,74 +59,46 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
     m_alarmPageLabel = ui.alarmPageLabel;
     m_taskPageLabel = ui.taskPageLabel;
     m_alarmFilter = ui.alarmRecordFilter;
-    m_ruleNames[0] = ui.ruleName1;
-    m_ruleMonitored[0] = ui.ruleMonitored1;
-    m_participants[0] = ui.participant1;
-    m_ruleValues[0][0] = ui.ruleValue1_0;
-    m_ruleValues[0][1] = ui.ruleValue1_1;
-    m_ruleValues[0][2] = ui.ruleValue1_2;
-    m_ruleValues[0][3] = ui.ruleValue1_3;
-    m_ruleValues[0][4] = ui.ruleValue1_4;
-    m_ruleValues[0][5] = ui.ruleValue1_5;
-    m_ruleSeconds[0][0] = ui.ruleSeconds1_0;
-    m_ruleSeconds[0][1] = ui.ruleSeconds1_1;
-    m_ruleSeconds[0][2] = ui.ruleSeconds1_2;
-    m_ruleNames[1] = ui.ruleName2;
-    m_ruleMonitored[1] = ui.ruleMonitored2;
-    m_participants[1] = ui.participant2;
-    m_ruleValues[1][0] = ui.ruleValue2_0;
-    m_ruleValues[1][1] = ui.ruleValue2_1;
-    m_ruleValues[1][2] = ui.ruleValue2_2;
-    m_ruleValues[1][3] = ui.ruleValue2_3;
-    m_ruleValues[1][4] = ui.ruleValue2_4;
-    m_ruleValues[1][5] = ui.ruleValue2_5;
-    m_ruleSeconds[1][0] = ui.ruleSeconds2_0;
-    m_ruleSeconds[1][1] = ui.ruleSeconds2_1;
-    m_ruleSeconds[1][2] = ui.ruleSeconds2_2;
-    m_ruleNames[2] = ui.ruleName3;
-    m_ruleMonitored[2] = ui.ruleMonitored3;
-    m_participants[2] = ui.participant3;
-    m_ruleValues[2][0] = ui.ruleValue3_0;
-    m_ruleValues[2][1] = ui.ruleValue3_1;
-    m_ruleValues[2][2] = ui.ruleValue3_2;
-    m_ruleValues[2][3] = ui.ruleValue3_3;
-    m_ruleValues[2][4] = ui.ruleValue3_4;
-    m_ruleValues[2][5] = ui.ruleValue3_5;
-    m_ruleSeconds[2][0] = ui.ruleSeconds3_0;
-    m_ruleSeconds[2][1] = ui.ruleSeconds3_1;
-    m_ruleSeconds[2][2] = ui.ruleSeconds3_2;
-    m_ruleNames[3] = ui.ruleName4;
-    m_ruleMonitored[3] = ui.ruleMonitored4;
-    m_participants[3] = ui.participant4;
-    m_ruleValues[3][0] = ui.ruleValue4_0;
-    m_ruleValues[3][1] = ui.ruleValue4_1;
-    m_ruleValues[3][2] = ui.ruleValue4_2;
-    m_ruleValues[3][3] = ui.ruleValue4_3;
-    m_ruleValues[3][4] = ui.ruleValue4_4;
-    m_ruleValues[3][5] = ui.ruleValue4_5;
-    m_ruleSeconds[3][0] = ui.ruleSeconds4_0;
-    m_ruleSeconds[3][1] = ui.ruleSeconds4_1;
-    m_ruleSeconds[3][2] = ui.ruleSeconds4_2;
+    m_rules[0] = {ui.ruleName1, ui.ruleMonitored1,
+                  ui.ruleValue1_0, ui.ruleValue1_1, ui.ruleValue1_2, ui.ruleValue1_3,
+                  ui.ruleValue1_4, ui.ruleValue1_5,
+                  ui.ruleSeconds1_0, ui.ruleSeconds1_1, ui.ruleSeconds1_2};
+    m_rules[1] = {ui.ruleName2, ui.ruleMonitored2,
+                  ui.ruleValue2_0, ui.ruleValue2_1, ui.ruleValue2_2, ui.ruleValue2_3,
+                  ui.ruleValue2_4, ui.ruleValue2_5,
+                  ui.ruleSeconds2_0, ui.ruleSeconds2_1, ui.ruleSeconds2_2};
+    m_rules[2] = {ui.ruleName3, ui.ruleMonitored3,
+                  ui.ruleValue3_0, ui.ruleValue3_1, ui.ruleValue3_2, ui.ruleValue3_3,
+                  ui.ruleValue3_4, ui.ruleValue3_5,
+                  ui.ruleSeconds3_0, ui.ruleSeconds3_1, ui.ruleSeconds3_2};
+    m_rules[3] = {ui.ruleName4, ui.ruleMonitored4,
+                  ui.ruleValue4_0, ui.ruleValue4_1, ui.ruleValue4_2, ui.ruleValue4_3,
+                  ui.ruleValue4_4, ui.ruleValue4_5,
+                  ui.ruleSeconds4_0, ui.ruleSeconds4_1, ui.ruleSeconds4_2};
+    m_participants = {ui.participant1, ui.participant2, ui.participant3, ui.participant4};
     for (int i = 0; i < 4; ++i) {
-        m_participants[i]->setEnabled(enabled.contains(i));
-        m_participants[i]->setChecked(enabled.contains(i));
+        const bool available = enabled.contains(i);
+        m_participants[i]->setEnabled(available);
+        m_participants[i]->setChecked(available);
     }
     for (auto *table : {m_alarms, m_tasks})
         table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 
     connect(m_save, &QPushButton::clicked, this, [this] {
         QVariantList rules;
-        for (int i = 0; i < 4; ++i) {
+        for (const auto &fields : m_rules) {
             ZoneRule r;
-            r.name = m_ruleNames[i]->text().trimmed();
-            r.monitored = m_ruleMonitored[i]->isChecked();
-            double *values[] = {&r.tempMin, &r.tempMax,        &r.humMin,
-                                &r.humMax,  &r.tempHysteresis, &r.humHysteresis};
-            for (int c = 3; c <= 8; ++c)
-                *values[c - 3] = m_ruleValues[i][c - 3]->value();
-            r.holdMs = m_ruleSeconds[i][0]->value() * 1000;
-            r.recoveryMs = m_ruleSeconds[i][1]->value() * 1000;
-            r.staleMs = m_ruleSeconds[i][2]->value() * 1000;
+            r.name = fields.name->text().trimmed();
+            r.monitored = fields.monitored->isChecked();
+            r.tempMin = fields.tempMin->value();
+            r.tempMax = fields.tempMax->value();
+            r.humMin = fields.humMin->value();
+            r.humMax = fields.humMax->value();
+            r.tempHysteresis = fields.tempHysteresis->value();
+            r.humHysteresis = fields.humHysteresis->value();
+            r.holdMs = fields.hold->value() * 1000;
+            r.recoveryMs = fields.recovery->value() * 1000;
+            r.staleMs = fields.stale->value() * 1000;
             if (!r.valid()) {
                 QMessageBox::warning(this, "规则无效",
                                      "检查名称、上下限和回差：回差必须小于阈值区间的一半。");
@@ -142,14 +113,13 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
     auto *useTime = ui.alarmUseTimeFilter;
     auto *from = ui.alarmTimeFrom;
     auto *to = ui.alarmTimeTo;
-    auto *search = ui.searchAlarmHistory;
     for (int i = 0; i < zoneFilter->count(); ++i)
         zoneFilter->setItemData(i, i - 1);
     from->setDateTime(QDateTime::currentDateTime().addDays(-7));
     to->setDateTime(QDateTime::currentDateTime());
     for (auto *edit : {from, to})
         connect(useTime, &QCheckBox::toggled, edit, &QDateTimeEdit::setEnabled);
-    connect(search, &QPushButton::clicked, this, [this, zoneFilter, useTime, from, to] {
+    connect(ui.searchAlarmHistory, &QPushButton::clicked, this, [this, zoneFilter, useTime, from, to] {
         const int zone = zoneFilter->currentData().toInt();
         const auto start = useTime->isChecked() ? from->dateTime().toString(Qt::ISODateWithMs) : QString();
         const auto end = useTime->isChecked() ? to->dateTime().toString(Qt::ISODateWithMs) : QString();
@@ -177,8 +147,7 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             m_controller->browseAlarms(direction);
         });
     }
-    auto *ack = ui.acknowledgeAlarmButton;
-    connect(ack, &QPushButton::clicked, this, [this] {
+    connect(ui.acknowledgeAlarmButton, &QPushButton::clicked, this, [this] {
         int row = m_alarms->currentRow();
         if (row < 0)
             return;
@@ -203,20 +172,15 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             m_controller->browseTasks(direction);
         });
     }
-    auto *exportButton = ui.exportTaskReport;
     connect(m_start, &QPushButton::clicked, this, [this] {
         QList<int> zones;
         for (int i = 0; i < 4; ++i)
             if (m_enabled.contains(i) && m_participants[i]->isChecked())
                 zones.append(i);
-        const auto name = m_name->text();
-        const int interval = m_interval;
-        m_controller->startTask(name, zones, interval);
+        m_controller->startTask(m_name->text(), zones, m_interval);
     });
-    connect(m_finish, &QPushButton::clicked, this, [this] {
-        m_controller->finishTask();
-    });
-    connect(exportButton, &QPushButton::clicked, this, [this] {
+    connect(m_finish, &QPushButton::clicked, m_controller, &MonitorController::finishTask);
+    connect(ui.exportTaskReport, &QPushButton::clicked, this, [this] {
         int row = m_tasks->currentRow();
         if (row < 0)
             return;
@@ -235,19 +199,13 @@ MonitorDialog::MonitorDialog(MonitorController *controller, const QList<int> &en
             QMessageBox::information(this, "导出完成",
                                      "任务报告已保存。超限时长为估算，缺失数据未计为正常。");
     });
-    auto *reload = ui.reloadRecordsButton;
-    connect(reload, &QPushButton::clicked, this, &MonitorDialog::refresh);
+    connect(ui.reloadRecordsButton, &QPushButton::clicked, m_controller, &MonitorController::reloadRecords);
     connect(m_controller, &MonitorController::viewReady, this, &MonitorDialog::updateView);
     connect(m_controller, &MonitorController::logMessage, this,
             [this](const QString &text, bool warning) {
                 m_hint->setText(text);
                 m_hint->setStyleSheet(warning ? "color:#c62828" : "");
             });
-    refresh();
-}
-// 重新拉一次数据
-void MonitorDialog::refresh()
-{
     m_controller->reloadRecords();
 }
 // 刷新规则、报警和任务
@@ -260,16 +218,19 @@ void MonitorDialog::updateView(const QVariantMap &v)
     if (!m_loaded) {
         auto rules = v["rules"].toList();
         for (int i = 0; i < qMin(4, int(rules.size())); ++i) {
-            auto r = ZoneRuleCodec::decode(rules[i].toMap());
-            m_ruleNames[i]->setText(r.name);
-            m_ruleMonitored[i]->setChecked(r.monitored);
-            double values[] = {r.tempMin, r.tempMax,        r.humMin,
-                               r.humMax,  r.tempHysteresis, r.humHysteresis};
-            for (int c = 3; c <= 8; ++c)
-                m_ruleValues[i][c - 3]->setValue(values[c - 3]);
-            int seconds[] = {r.holdMs / 1000, r.recoveryMs / 1000, r.staleMs / 1000};
-            for (int c = 9; c <= 11; ++c)
-                m_ruleSeconds[i][c - 9]->setValue(seconds[c - 9]);
+            const auto r = ZoneRuleCodec::decode(rules[i].toMap());
+            const auto &fields = m_rules[i];
+            fields.name->setText(r.name);
+            fields.monitored->setChecked(r.monitored);
+            fields.tempMin->setValue(r.tempMin);
+            fields.tempMax->setValue(r.tempMax);
+            fields.humMin->setValue(r.humMin);
+            fields.humMax->setValue(r.humMax);
+            fields.tempHysteresis->setValue(r.tempHysteresis);
+            fields.humHysteresis->setValue(r.humHysteresis);
+            fields.hold->setValue(r.holdMs / 1000);
+            fields.recovery->setValue(r.recoveryMs / 1000);
+            fields.stale->setValue(r.staleMs / 1000);
         }
         m_loaded = true;
     }
@@ -279,7 +240,9 @@ void MonitorDialog::updateView(const QVariantMap &v)
     for (const auto &item : alarms) {
         auto r = item.toMap();
         const bool legacy = !r["legacy_record"].isNull();
-        const auto original = QJsonDocument::fromJson(r["legacy_record"].toString().toUtf8()).toVariant().toMap();
+        QVariantMap original;
+        if (legacy)
+            original = QJsonDocument::fromJson(r["legacy_record"].toString().toUtf8()).toVariant().toMap();
         QStringList fields = {r["id"].toString(),
                               r["name"].toString(),
                               legacy ? original["alarm_type"].toString() : r["metric"].toInt() ? "湿度" : "温度",

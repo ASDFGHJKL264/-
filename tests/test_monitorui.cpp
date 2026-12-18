@@ -47,7 +47,7 @@ class MonitorUiTest : public QObject
         QVERIFY(dialog.grab().save("designer-sensor-config.png"));
         dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
         QCOMPARE(dialog.result(), int(QDialog::Accepted));
-        dialog.applyTo(config);
+        config = dialog.config();
         QVERIFY(config.simulatorEnabled);
         QCOMPARE(config.pollIntervalMs, 1200);
         for (int i = 0; i < 4; ++i) {

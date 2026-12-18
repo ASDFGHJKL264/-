@@ -6,7 +6,6 @@
 
 #include <QComboBox>
 #include <QDateTime>
-#include <QFile>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QPushButton>
@@ -39,10 +38,11 @@ class MainWindow final : public QMainWindow
     void refreshPortList();                    // 刷新可用串口
     void loadConfig();                         // 读 config.ini
     bool saveConfig();                         // 保存当前参数
-    AppConfig configWithSerialUi(AppConfig candidate) const; // 用界面上的串口值覆盖配置
+    void readSerialSettings(AppConfig &candidate) const;
+    AppConfig configForSave(AppConfig candidate) const; // 保存时保留上次有效的真实端口
     bool commitConfig(const AppConfig &candidate); // 校验并原子落盘
     void applyConfigToUi();                    // 把配置显示到界面
-    void toggleConnect();                      // 建立连接
+    void startAcquisition();                   // 建立连接
     void handleSample(int index, double temperature, double humidity); // 收到样本后更新读数
     void updatePlot(int index, double temperature, double humidity);   // 往曲线加点
     void updatePlotRange();                    // 按可见数据调 Y 轴
@@ -51,7 +51,6 @@ class MainWindow final : public QMainWindow
     void showSensorConfigDialog();             // 打开传感器配置
     void initializeMonitoring();               // 建后台控制器并接线
     void showMonitoring();                     // 打开区域监控窗口
-    void stopAcquisition();                    // 停采集
     QString configFilePath() const;            // 配置文件路径
 
     QComboBox *m_cbxPort = nullptr;            // 串口选择

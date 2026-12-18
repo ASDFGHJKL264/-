@@ -22,13 +22,20 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QMenuBar>
-#include <QSerialPort>
 #include <QSerialPortInfo>
 
 namespace
 {
 constexpr int kSensorLimit = 4;
 constexpr int kMaximumPlotPoints = 1200;
+
+QStringList availablePortNames()
+{
+    QStringList ports;
+    for (const auto &port : QSerialPortInfo::availablePorts())
+        ports.append(port.portName());
+    return ports;
+}
 }
 
 // 建界面、读配置、起后台
@@ -41,6 +48,12 @@ MainWindow::MainWindow(QWidget *parent, const QString &dataDirectory)
     connect(m_logger, &AsyncLogger::error, this, [this](const QString &error) {
         m_txtLog->append(error.toHtmlEscaped());
     });
+    // 首次变化后等 100 ms，期间收到的多路样本合并绘制。
+    m_plotRefreshTimer->setSingleShot(true);
+    m_plotRefreshTimer->setInterval(100);
+    connect(m_plotRefreshTimer, &QTimer::timeout, this, [this] {
+        m_plot->replot(QCustomPlot::rpQueuedReplot);
+    });
     loadConfig();
     refreshPortList();
     applyConfigToUi();
@@ -52,29 +65,17 @@ MainWindow::MainWindow(QWidget *parent, const QString &dataDirectory)
     connect(portTimer, &QTimer::timeout, this, &MainWindow::refreshPortList);
     portTimer->start();
 
-    m_plotRefreshTimer->setInterval(100);
-    connect(m_plotRefreshTimer, &QTimer::timeout, this, [this] {
-        if (!m_plotPaused && m_plot->plottableCount() > 0)
-            m_plot->replot(QCustomPlot::rpQueuedReplot);
-    });
-    m_plotRefreshTimer->start();
-
-    connect(m_btnConnect, &QPushButton::clicked, this, [this] {
-        if (!m_collecting)
-            toggleConnect();
-    });
-    connect(m_btnDisconnect, &QPushButton::clicked, this, &MainWindow::stopAcquisition);
+    connect(m_btnConnect, &QPushButton::clicked, this, &MainWindow::startAcquisition);
+    connect(m_btnDisconnect, &QPushButton::clicked, m_controller, &MonitoringController::stop);
     connect(m_btnSaveCfg, &QPushButton::clicked, this, &MainWindow::saveConfig);
 }
 
 // 建菜单和动作
 void MainWindow::initializeDataMenus()
 {
-    auto *sensorConfigAction = m_ui->sensorConfigAction;
-    connect(sensorConfigAction, &QAction::triggered, this, &MainWindow::showSensorConfigDialog);
+    connect(m_ui->sensorConfigAction, &QAction::triggered, this, &MainWindow::showSensorConfigDialog);
 
-    auto *historyAction = m_ui->openHistoryQuery;
-    connect(historyAction, &QAction::triggered, this, [this] {
+    connect(m_ui->openHistoryQuery, &QAction::triggered, this, [this] {
         auto *dialog = new HistoryDialog(m_dataDirectory + "/data/environment.db", this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->show();
@@ -98,10 +99,7 @@ void MainWindow::showSensorConfigDialog()
     if (dialog.exec() != QDialog::Accepted)
         return;
 
-    auto candidate = m_config;
-    dialog.applyTo(candidate);
-    candidate = configWithSerialUi(candidate);
-    if (!commitConfig(candidate))
+    if (!commitConfig(configForSave(dialog.config())))
         return;
     refreshPortList();
     if (m_monitorDialog)
@@ -176,12 +174,15 @@ void MainWindow::initUI()
     }
 
     auto *pauseButton = ui.pausePlotButton;
-    auto *exportButton = ui.exportPlotButton;
     connect(pauseButton, &QPushButton::clicked, this, [this, pauseButton] {
         m_plotPaused = !m_plotPaused;
+        if (m_plotPaused)
+            m_plotRefreshTimer->stop();
+        else
+            m_plot->replot(QCustomPlot::rpQueuedReplot);
         pauseButton->setText(m_plotPaused ? "恢复曲线" : "暂停曲线");
     });
-    connect(exportButton, &QPushButton::clicked, this, [this] {
+    connect(ui.exportPlotButton, &QPushButton::clicked, this, [this] {
         const QString path = QFileDialog::getSaveFileName(this, "保存曲线图片", "温湿度曲线.png",
                                                           "PNG 图片 (*.png);;JPG 图片 (*.jpg)");
         if (!path.isEmpty()) {
@@ -228,30 +229,28 @@ void MainWindow::applyConfigToUi()
 }
 
 // 用界面上的串口值覆盖配置
-AppConfig MainWindow::configWithSerialUi(AppConfig candidate) const
+AppConfig MainWindow::configForSave(AppConfig candidate) const
 {
-    QStringList availablePorts;
-    for (const auto &port : QSerialPortInfo::availablePorts())
-        availablePorts.append(port.portName());
+    readSerialSettings(candidate);
     candidate.port = SerialPortPolicy::savedPort(
-        availablePorts, m_cbxPort->currentData().toString(), m_config.port,
-        candidate.simulatorEnabled);
+        availablePortNames(), candidate.port, m_config.port, candidate.simulatorEnabled);
+    return candidate;
+}
+
+void MainWindow::readSerialSettings(AppConfig &candidate) const
+{
+    candidate.port = m_cbxPort->currentData().toString();
     candidate.baud = m_cbxBaud->currentText().toInt();
     candidate.parity = m_cbxParity->currentText();
     candidate.dataBits = m_cbxDataBit->currentText().toInt();
     candidate.stopBits = m_cbxStopBit->currentText().toInt();
     candidate.autoReconnect = m_autoReconnect->isChecked();
-    return candidate;
 }
 
 // 校验后原子保存配置
 bool MainWindow::commitConfig(const AppConfig &candidate)
 {
     QString error;
-    if (!ConfigStore::validate(candidate, &error)) {
-        QMessageBox::warning(this, "配置无效", error);
-        return false;
-    }
     if (!ConfigStore::save(configFilePath(), candidate, &error)) {
         QMessageBox::warning(this, "保存失败", error + "。本次修改未生效，仍使用原配置。");
         return false;
@@ -267,7 +266,7 @@ bool MainWindow::saveConfig()
         QMessageBox::information(this, "任务运行中", "请先结束任务并停止采集，再保存参数。");
         return false;
     }
-    if (!commitConfig(configWithSerialUi(m_config)))
+    if (!commitConfig(configForSave(m_config)))
         return false;
     printLog("当前参数已保存。");
     return true;
@@ -280,9 +279,7 @@ void MainWindow::refreshPortList()
         m_cbxPort->view()->isVisible())
         return;
 
-    QStringList ports;
-    for (const auto &port : QSerialPortInfo::availablePorts())
-        ports.append(port.portName());
+    auto ports = availablePortNames();
     ports.removeDuplicates();
     ports.sort(Qt::CaseInsensitive);
 
@@ -315,19 +312,12 @@ void MainWindow::refreshPortList()
 }
 
 // 按界面参数建立连接
-void MainWindow::toggleConnect()
+void MainWindow::startAcquisition()
 {
-    if (m_collecting) {
-        stopAcquisition();
+    if (m_collecting)
         return;
-    }
     auto config = m_config;
-    config.port = m_cbxPort->currentData().toString();
-    config.baud = m_cbxBaud->currentText().toInt();
-    config.parity = m_cbxParity->currentText();
-    config.dataBits = m_cbxDataBit->currentText().toInt();
-    config.stopBits = m_cbxStopBit->currentText().toInt();
-    config.autoReconnect = m_autoReconnect->isChecked();
+    readSerialSettings(config);
     m_controller->start(config);
 }
 
@@ -425,8 +415,7 @@ void MainWindow::initializeMonitoring()
                 }
             });
 
-    auto *action = m_ui->openMonitoringAction;
-    connect(action, &QAction::triggered, this, &MainWindow::showMonitoring);
+    connect(m_ui->openMonitoringAction, &QAction::triggered, this, &MainWindow::showMonitoring);
 }
 
 // 打开区域监控窗口
@@ -449,13 +438,6 @@ void MainWindow::showMonitoring()
     m_monitorDialog = new MonitorDialog(m_monitor, enabled, m_config.pollIntervalMs, this);
     m_monitorDialog->setAttribute(Qt::WA_DeleteOnClose);
     m_monitorDialog->show();
-}
-
-// 停采集
-void MainWindow::stopAcquisition()
-{
-    if (m_controller)
-        m_controller->stop();
 }
 
 // 往实时曲线加点
@@ -494,6 +476,8 @@ void MainWindow::updatePlotRange()
     }
     const double padding = hasData ? qMax(1.0, (maximum - minimum) * 0.05) : 0.0;
     m_plot->yAxis->setRange(minimum - padding, maximum + padding);
+    if (!m_plotPaused && !m_plotRefreshTimer->isActive())
+        m_plotRefreshTimer->start();
 }
 
 // 写界面日志和文件日志
@@ -501,10 +485,8 @@ void MainWindow::printLog(const QString &message, bool warning)
 {
     const QString timestamp = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss.zzz");
     const QString line = QString("[%1] %2").arg(timestamp, message);
-    if (m_txtLog) {
-        const QString escaped = line.toHtmlEscaped();
-        m_txtLog->append(warning ? QString("<span style=\"color:#c62828;\">%1</span>").arg(escaped)
-                                 : escaped);
-    }
-    if (m_logger) m_logger->append(line);
+    const QString escaped = line.toHtmlEscaped();
+    m_txtLog->append(warning ? QString("<span style=\"color:#c62828;\">%1</span>").arg(escaped)
+                             : escaped);
+    m_logger->append(line);
 }

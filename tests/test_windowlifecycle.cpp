@@ -19,6 +19,38 @@
 class WindowLifecycleTests : public QObject {
     Q_OBJECT
 private slots:
+    void serialChoicesRoundTripThroughSettings() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        MainWindow window(nullptr, dir.path());
+        const auto path = dir.filePath("config.ini");
+        // 配置中不存在的选项不能覆盖下拉框当前的有效选择。
+        window.m_config.baud = 0;
+        window.m_config.dataBits = 9;
+        window.m_config.stopBits = 3;
+        window.applyConfigToUi();
+        auto selected = window.m_config;
+        window.readSerialSettings(selected);
+        QCOMPARE(selected.baud, 9600);
+        QCOMPARE(selected.dataBits, 8);
+        QCOMPARE(selected.stopBits, 1);
+        // 无界面测试遇到保存错误时，记录弹窗内容并立即报告失败。
+        QString failure;
+        QTimer dismiss;
+        connect(&dismiss, &QTimer::timeout, &window, [&] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                failure = box->text();
+                box->accept();
+            }
+        });
+        dismiss.start(20);
+        for (const auto &parity : {"奇校验", "偶校验", "无校验"}) {
+            window.m_cbxParity->setCurrentText(parity);
+            QVERIFY2(window.saveConfig(), qPrintable(failure));
+            QCOMPARE(ConfigStore::load(path).parity, QString(parity));
+        }
+    }
+
     void reconnectUiDoesNotShowOldReadings() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -163,6 +195,27 @@ private slots:
         QCOMPARE(window.m_config.baud, originalBaud);
         QVERIFY(!window.m_txtLog->toPlainText().contains("当前参数已保存"));
     }
+    void realtimePlotRefreshesOnlyOnChange() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        MainWindow window(nullptr, dir.path());
+        auto *pause = window.findChild<QPushButton *>("pausePlotButton");
+        QVERIFY(pause);
+        QTRY_VERIFY(!window.m_plotRefreshTimer->isActive());
+        QSignalSpy redraws(window.m_plot, &QCustomPlot::afterReplot);
+        window.updatePlot(0, 20, 60);
+        window.updatePlot(0, 21, 61);
+        QTRY_COMPARE(redraws.size(), 1);
+        QVERIFY(!window.m_plotRefreshTimer->isActive());
+        window.updatePlot(0, 22, 61);
+        pause->click();
+        window.updatePlot(0, 23, 62);
+        QVERIFY(!window.m_plotRefreshTimer->isActive());
+        pause->click();
+        QTRY_COMPARE(redraws.size(), 2);
+        QCOMPARE(window.m_plot->graph(0)->data()->size(), 4);
+    }
+
     void realtimeRangeIncludesVisiblePhysicalExtremes() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -230,6 +283,9 @@ private slots:
                 MonitorDialog alarms(controller->monitor(), {0, 1, 2, 3}, 100);
                 alarms.show(); QTest::qWait(100);
                 history->close();
+                window->m_btnDisconnect->click();
+                QTRY_VERIFY(!window->m_collecting);
+                QVERIFY(start->isEnabled());
             }
             QElapsedTimer elapsed; elapsed.start();
             controller->shutdown();

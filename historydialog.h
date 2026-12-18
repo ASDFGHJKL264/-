@@ -19,6 +19,7 @@ public:
     HistoryDialog(const QString &databasePath, QWidget *parent = nullptr); // 建查询界面
 
 private:
+    void setQueryEnabled(bool enabled);
     void queryData();          // 发起一次查询
     HistoryQuery *m_query;     // 后台查询器
     QPushButton *m_queryButton, *m_previous, *m_next; // 查询、上一页、下一页

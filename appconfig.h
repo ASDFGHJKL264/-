@@ -28,5 +28,6 @@ class ConfigStore {
 public:
     static AppConfig load(const QString &path);                                     // 读 INI，缺项用默认值
     static bool save(const QString &path, const AppConfig &config, QString *error); // 校验后原子替换文件
+    static QString sensorError(const AppConfig &config);
     static bool validate(const AppConfig &config, QString *error);                  // 检查端口、周期和寄存器映射
 };

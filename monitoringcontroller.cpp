@@ -22,14 +22,9 @@ MonitoringController::MonitoringController(const QString &path, const AppConfig 
     connect(&m_acquisition, &AcquisitionController::connectionStateChanged,
             this, &MonitoringController::connectionStateChanged);
     connect(m_service, &MonitorService::sessionRejected, this, &MonitoringController::stop);
-    connect(&m_acquisition, &AcquisitionController::sessionChanged, this,
-            [this](bool active, bool simulator) {
-        QMetaObject::invokeMethod(m_service, [s = m_service, active, simulator] { s->session(active, simulator); });
-        emit sessionChanged(active);
-    });
-    connect(&m_acquisition, &AcquisitionController::sampleLost, this, [this](int zone) {
-        QMetaObject::invokeMethod(m_service, [s = m_service, zone] { s->lost(zone); });
-    });
+    connect(&m_acquisition, &AcquisitionController::sessionChanged, m_service, &MonitorService::session);
+    connect(&m_acquisition, &AcquisitionController::sessionChanged, this, &MonitoringController::sessionChanged);
+    connect(&m_acquisition, &AcquisitionController::sampleLost, m_service, &MonitorService::lost);
     connect(&m_acquisition, &AcquisitionController::sampleReady, this,
             [this](int zone, double t, double h, qint64 mono, const QString &wall) {
         const auto sensor = m_sessionConfig.sensors[zone];

@@ -153,22 +153,10 @@ std::optional<QVariantList> MonitorRecords::alarmRecords()
         sql += " AND ack_at IS NULL";
     else if (m_alarmFilter == 3)
         sql += " AND ack_at IS NOT NULL";
-    if (m_alarmPage.beforeIds.last() > 0) {
-        sql += " AND id<?";
-        args.append(m_alarmPage.beforeIds.last());
-    }
-    sql += " ORDER BY id DESC LIMIT ?";
-    args.append(RecordPageSize + 1);
-    auto result = m_database.rows(sql, args);
-    if (!result)
+    const auto history = readPage(m_alarmPage, sql, args);
+    if (!history)
         return std::nullopt;
-    auto &history = *result;
-    m_alarmPage.hasMore = history.size() > RecordPageSize;
-    if (m_alarmPage.hasMore)
-        history.removeLast();
-    if (!history.isEmpty())
-        m_alarmPage.lastId = history.last().toMap()["id"].toLongLong();
-    pinned.append(history);
+    pinned.append(*history);
     return pinned;
 }
 
@@ -182,20 +170,24 @@ std::optional<QVariantList> MonitorRecords::taskRecords()
             return std::nullopt;
         m_taskPage.snapshotId = maximum->first().toMap()["id"].toLongLong();
     }
-    QString sql = "SELECT * FROM monitor_tasks WHERE id<=?";
-    QVariantList args{m_taskPage.snapshotId};
-    if (m_taskPage.beforeIds.last() > 0) {
+    return readPage(m_taskPage, "SELECT * FROM monitor_tasks WHERE id<=?", {m_taskPage.snapshotId});
+}
+
+// 多取一条判断是否还有下一页。置顶报警不参与历史页的游标计算。
+std::optional<QVariantList> MonitorRecords::readPage(RecordPage &page, QString sql, QVariantList args)
+{
+    if (page.beforeIds.last() > 0) {
         sql += " AND id<?";
-        args.append(m_taskPage.beforeIds.last());
+        args.append(page.beforeIds.last());
     }
     sql += " ORDER BY id DESC LIMIT ?";
     args.append(RecordPageSize + 1);
     auto result = m_database.rows(sql, args);
     if (!result)
         return std::nullopt;
-    m_taskPage.hasMore = result->size() > RecordPageSize;
-    if (m_taskPage.hasMore)
+    page.hasMore = result->size() > RecordPageSize;
+    if (page.hasMore)
         result->removeLast();
-    m_taskPage.lastId = result->isEmpty() ? 0 : result->last().toMap()["id"].toLongLong();
+    page.lastId = result->isEmpty() ? 0 : result->last().toMap()["id"].toLongLong();
     return result;
 }

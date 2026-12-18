@@ -1,6 +1,7 @@
 #pragma once
 #include <QDialog>
 #include <QVariantMap>
+#include <array>
 class MonitorController;
 class QTableWidget;
 class QLineEdit;
@@ -18,16 +19,19 @@ class MonitorDialog final : public QDialog
                   QWidget *parent = nullptr); // 建三个页签
   private:
     void updateView(const QVariantMap &view); // 刷新规则、报警和任务
-    void refresh();                           // 重新拉一次数据
     MonitorController *m_controller;          // 业务命令入口
     QTableWidget *m_alarms, *m_tasks;         // 报警表、任务表
-    QLineEdit *m_ruleNames[4]{};             // Designer 中的四区名称
-    QCheckBox *m_ruleMonitored[4]{};         // 四区监控开关
-    QDoubleSpinBox *m_ruleValues[4][6]{};    // 温湿度阈值与回差
-    QSpinBox *m_ruleSeconds[4][3]{};         // 超限、恢复、失效时间
+    struct RuleFields {
+        QLineEdit *name;
+        QCheckBox *monitored;
+        QDoubleSpinBox *tempMin, *tempMax, *humMin, *humMax;
+        QDoubleSpinBox *tempHysteresis, *humHysteresis;
+        QSpinBox *hold, *recovery, *stale;
+    };
+    RuleFields m_rules[4];
     QLineEdit *m_name;                        // 任务名称
     QLabel *m_hint;                           // 底部提示
-    QCheckBox *m_participants[4];             // 任务参与模块
+    std::array<QCheckBox *, 4> m_participants;             // 任务参与模块
     QPushButton *m_save, *m_start, *m_finish; // 保存规则、开始任务、结束任务
     QPushButton *m_alarmPrevious, *m_alarmNext, *m_taskPrevious, *m_taskNext; // 翻页按钮
     QLabel *m_alarmPageLabel, *m_taskPageLabel; // 页码文字
